@@ -61,12 +61,14 @@ function VerdictCard({ zkvm }: { zkvm: ZkvmResult }) {
   const tied = zkvm.circuits.filter((c) => creditedSecurity(c, verdict)?.bits === verdict.securityBits).length
 
   return (
-    <div className="rounded-lg border border-border p-3">
+    <div role="group" aria-label="zkVM verdict" className="rounded-lg border border-border p-3">
       <p className="flex items-center gap-1.5">
-        <StatusMark bits={verdict.securityBits} />
-        <span className="font-mono text-lg font-semibold tabular-nums">{verdict.securityBits}</span>
-        <span className="text-sm">bits</span>
-        <span className="text-sm text-muted-foreground">· {verdict.regime}</span>
+        {/* The {' '} are real spaces for anything reading the text (screen
+            readers, copy-paste). Flexbox doesn't draw whitespace between its
+            items, so the visual spacing still comes from gap. */}
+        <StatusMark bits={verdict.securityBits} />{' '}
+        <span className="font-mono text-lg font-semibold tabular-nums">{verdict.securityBits}</span>{' '}
+        <span className="text-sm">bits</span> <span className="text-sm text-muted-foreground">· {verdict.regime}</span>
       </p>
       {verdict.weakestCircuit && (
         <p className="mt-1 text-sm text-muted-foreground">

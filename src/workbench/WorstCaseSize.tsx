@@ -1,16 +1,17 @@
 // One circuit's worst-case proof size, which arrives later than the rest
-// (second worker). Shows "…" until it does, the previous value dimmed while
-// an edit recomputes, and "–" if soundcalc couldn't compute it.
+// (second worker). Shows "…" until it does, a stale value dimmed while an
+// edit recomputes or after a rejected edit, and "–" if there's nothing to
+// show.
 
-import { useWorstCase } from '@/engine/queries'
+import { useDisplayedWorstCase } from '@/engine/queries'
 import { useStudio } from '@/state/studio'
 
 export function WorstCaseSize({ circuitName }: { circuitName: string }) {
   const presetId = useStudio((s) => s.presetId)
-  const worstCase = useWorstCase(presetId)
-  const circuit = worstCase.data?.find((c) => c.name === circuitName)
+  const { data, stale, failed } = useDisplayedWorstCase(presetId)
+  const circuit = data?.find((c) => c.name === circuitName)
 
-  if (worstCase.isError && !worstCase.isFetching) return <span>–</span>
+  if (failed) return <span>–</span>
   if (!circuit) {
     return (
       <span aria-busy="true">
@@ -21,8 +22,8 @@ export function WorstCaseSize({ circuitName }: { circuitName: string }) {
   }
   return (
     <span
-      aria-busy={worstCase.isPlaceholderData}
-      className={`font-mono tabular-nums ${worstCase.isPlaceholderData ? 'opacity-50 transition-opacity delay-150' : ''}`}
+      aria-busy={stale}
+      className={`font-mono tabular-nums ${stale ? 'opacity-50 transition-opacity delay-150' : ''}`}
     >
       {circuit.worstProofSizeKib === null ? 'TODO' : `${circuit.worstProofSizeKib} KiB`}
     </span>

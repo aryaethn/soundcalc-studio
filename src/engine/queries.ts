@@ -7,7 +7,7 @@ import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-quer
 import { buildScenarioToml } from '@/state/scenario'
 import { useStudio } from '@/state/studio'
 import { engine, sizeEngine } from './client'
-import type { ZkvmResult } from './protocol'
+import type { WorstCaseCircuit, ZkvmResult } from './protocol'
 
 /** The live engine's boot status, re-rendering whenever it changes. */
 export function useEngineStatus() {
@@ -75,7 +75,7 @@ export function useDisplayedResult(presetId: string): DisplayedResult {
   const queryClient = useQueryClient()
 
   if (query.isSuccess && !query.isPlaceholderData) return { state: 'current', data: query.data }
-  const fallback = query.data ?? lastAccepted(queryClient, presetId)
+  const fallback = query.data ?? lastAccepted<ZkvmResult>(queryClient, ['zkvm', presetId])
   if (query.isError) {
     return fallback
       ? { state: 'rejected', data: fallback, error: query.error }
@@ -84,13 +84,16 @@ export function useDisplayedResult(presetId: string): DisplayedResult {
   return fallback ? { state: 'updating', data: fallback } : { state: 'pending' }
 }
 
-/** The most recent successful result for this preset, from the query cache. */
-function lastAccepted(queryClient: QueryClient, presetId: string): ZkvmResult | undefined {
+/**
+ * The most recent successful result among cached queries whose key starts
+ * with `keyPrefix` (e.g. ['zkvm', presetId]: any overrides).
+ */
+function lastAccepted<T>(queryClient: QueryClient, keyPrefix: unknown[]): T | undefined {
   const successes = queryClient
     .getQueryCache()
-    .findAll({ queryKey: ['zkvm', presetId], predicate: (query) => query.state.status === 'success' })
+    .findAll({ queryKey: keyPrefix, predicate: (query) => query.state.status === 'success' })
     .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
-  return successes[0]?.state.data as ZkvmResult | undefined
+  return successes[0]?.state.data as T | undefined
 }
 
 /**
@@ -110,4 +113,21 @@ export function useWorstCase(presetId: string) {
     enabled: presetToml.data !== undefined,
     placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === presetId ? previous : undefined),
   })
+}
+
+/**
+ * Worst-case sizes to show, consistent with useDisplayedResult: when an
+ * edit is rejected, fall back to the last accepted worst case too, so the
+ * page never mixes numbers from two different scenarios.
+ */
+export function useDisplayedWorstCase(presetId: string): {
+  data: WorstCaseCircuit[] | undefined
+  stale: boolean
+  failed: boolean
+} {
+  const query = useWorstCase(presetId)
+  const queryClient = useQueryClient()
+  if (query.isSuccess && !query.isPlaceholderData) return { data: query.data, stale: false, failed: false }
+  const fallback = query.data ?? lastAccepted<WorstCaseCircuit[]>(queryClient, ['worstCase', presetId])
+  return { data: fallback, stale: fallback !== undefined, failed: query.isError && fallback === undefined }
 }

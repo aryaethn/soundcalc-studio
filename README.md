@@ -1,32 +1,35 @@
-# React + TypeScript + Vite
+# soundcalc Studio
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A browser workbench for the Ethereum Foundation's [soundcalc](https://github.com/ethereum/soundcalc): pick a zkVM, edit its proof-system parameters, and see its security and proof size update.
 
-Currently, two official plugins are available:
+It runs the real, unmodified soundcalc Python code in your browser through [Pyodide](https://pyodide.org), so every number is soundcalc's own. There is no server: the site is static files, and nothing you edit leaves your machine.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+> **Status:** early MVP. FRI-STARK circuits have a full parameter form; other protocol families show their raw parameters.
 
-## React Compiler
+## What it shows
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **Verdict** for each zkVM: soundcalc's security bits, regime and weakest circuit, plus the final proof's expected and worst-case size.
+- **Circuits** in pipeline order, with each one's credited bits and status against the 128-bit target.
+- **Per-round table** for the selected circuit: every round's bits under UDR and JBR side by side, limiting rounds marked, slack against the target as numbers or a dot strip.
+- **Parameter form**: edit any FRI-STARK parameter; results recompute through soundcalc's own TOML loader. Combinations soundcalc rejects show its error.
 
-## Expanding the Oxlint configuration
+## How the numbers stay correct
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+- The build pins one soundcalc commit ([`soundcalc.pin.json`](soundcalc.pin.json)) and ships that code unchanged.
+- The app talks to soundcalc only through its TOML format and public loader; edits are applied to the preset's TOML.
+- CI compares every preset and a set of edits against native CPython soundcalc, round by round ([`tests/parity`](tests/parity)), and runs browser tests that check what the page displays against the same native results ([`tests/e2e`](tests/e2e)).
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+## Develop
+
+Needs Node 22.18+ and pnpm. The parity and browser tests also need Python 3.11+ with `tomli-w`.
+
+```sh
+pnpm install
+pnpm dev            # downloads the pinned soundcalc, then starts the dev server
+pnpm build          # type-check and build the static site into dist/
+pnpm test:parity    # every number vs native soundcalc
+pnpm test:e2e       # the built app in a browser vs native soundcalc
+pnpm lint && pnpm format:check
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Built with React, TypeScript, Vite, Tailwind CSS, shadcn/ui (Base UI), Zustand, TanStack Query and TanStack Router.
