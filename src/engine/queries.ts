@@ -3,10 +3,11 @@
 // several components asking for the same key share one request.
 
 import { useSyncExternalStore } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import { buildScenarioToml } from '@/state/scenario'
 import { useStudio } from '@/state/studio'
 import { engine } from './client'
+import type { ZkvmResult } from './protocol'
 
 /** The engine's boot status, re-rendering whenever it changes. */
 export function useEngineStatus() {
@@ -49,4 +50,39 @@ export function useZkvmResult(presetId: string) {
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === presetId ? previous : undefined,
   })
+}
+
+export type DisplayedResult =
+  | { state: 'current'; data: ZkvmResult }
+  /** An edit is being computed; data is the previous result. */
+  | { state: 'updating'; data: ZkvmResult }
+  /** soundcalc rejected the latest edit; data is the last accepted result. */
+  | { state: 'rejected'; data: ZkvmResult; error: Error }
+  | { state: 'pending' }
+  | { state: 'failed'; error: Error }
+
+/**
+ * What the results panes should show. On top of useZkvmResult, it keeps
+ * the last accepted result on screen when soundcalc rejects an edit, so
+ * the user still sees numbers (marked out of date) next to the error.
+ */
+export function useDisplayedResult(presetId: string): DisplayedResult {
+  const query = useZkvmResult(presetId)
+  const queryClient = useQueryClient()
+
+  if (query.isSuccess && !query.isPlaceholderData) return { state: 'current', data: query.data }
+  const fallback = query.data ?? lastAccepted(queryClient, presetId)
+  if (query.isError) {
+    return fallback ? { state: 'rejected', data: fallback, error: query.error } : { state: 'failed', error: query.error }
+  }
+  return fallback ? { state: 'updating', data: fallback } : { state: 'pending' }
+}
+
+/** The most recent successful result for this preset, from the query cache. */
+function lastAccepted(queryClient: QueryClient, presetId: string): ZkvmResult | undefined {
+  const successes = queryClient
+    .getQueryCache()
+    .findAll({ queryKey: ['zkvm', presetId], predicate: (query) => query.state.status === 'success' })
+    .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
+  return successes[0]?.state.data as ZkvmResult | undefined
 }

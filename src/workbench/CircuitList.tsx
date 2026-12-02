@@ -4,10 +4,11 @@
 
 import { SegmentedSwitch } from '@/components/SegmentedSwitch'
 import type { CircuitResult, Verdict, ZkvmResult } from '@/engine/protocol'
-import { useZkvmResult } from '@/engine/queries'
+import { useDisplayedResult } from '@/engine/queries'
 import { useStudio } from '@/state/studio'
 import { creditedSecurity, limitingRounds, targetStatus, TARGET_BITS } from './security'
 import { StatusMark } from './StatusMark'
+import { staleClass } from './stale'
 
 // Grid columns per view, shared by the header row and every circuit row so
 // they line up. Kept as complete strings so Tailwind can find them.
@@ -18,29 +19,34 @@ const columns = {
 
 export function CircuitList() {
   const presetId = useStudio((s) => s.presetId)
-  const result = useZkvmResult(presetId)
+  const shown = useDisplayedResult(presetId)
 
-  if (result.isPending) return <p className="text-sm text-muted-foreground">Computing…</p>
-  if (result.isError) return <p className="text-sm text-destructive">{lastLine(result.error.message)}</p>
+  if (shown.state === 'pending') return <p className="text-sm text-muted-foreground">Computing…</p>
+  if (shown.state === 'failed') return <p className="text-sm text-destructive">{lastLine(shown.error.message)}</p>
 
-  const zkvm = result.data
+  const zkvm = shown.data
   return (
     <>
-      <VerdictCard zkvm={zkvm} />
-      <div className="mt-4 mb-2 flex items-center justify-between gap-2">
-        <h2 id="circuit-list-heading" className="text-sm font-medium">
-          {zkvm.circuits.length} circuits
-        </h2>
-        <ViewSwitch />
+      {shown.state === 'rejected' && (
+        <p className="mb-3 text-xs font-medium text-status-misses">Out of date: showing the last accepted result.</p>
+      )}
+      <div aria-busy={shown.state === 'updating'} className={staleClass(shown.state)}>
+        <VerdictCard zkvm={zkvm} />
+        <div className="mt-4 mb-2 flex items-center justify-between gap-2">
+          <h2 id="circuit-list-heading" className="text-sm font-medium">
+            {zkvm.circuits.length} circuits
+          </h2>
+          <ViewSwitch />
+        </div>
+        <DetailedHeader />
+        <ul aria-labelledby="circuit-list-heading" className="text-sm">
+          {zkvm.circuits.map((circuit) => (
+            <li key={circuit.name}>
+              <CircuitRow circuit={circuit} verdict={zkvm.verdict} />
+            </li>
+          ))}
+        </ul>
       </div>
-      <DetailedHeader />
-      <ul aria-labelledby="circuit-list-heading" className="text-sm">
-        {zkvm.circuits.map((circuit) => (
-          <li key={circuit.name}>
-            <CircuitRow circuit={circuit} verdict={zkvm.verdict} />
-          </li>
-        ))}
-      </ul>
     </>
   )
 }
@@ -121,6 +127,7 @@ function DetailedHeader() {
 function CircuitRow({ circuit, verdict }: { circuit: CircuitResult; verdict: Verdict }) {
   const view = useStudio((s) => s.circuitListView)
   const isSelected = useStudio((s) => s.selectedCircuit === circuit.name)
+  const isEdited = useStudio((s) => circuit.name in s.overrides)
   const selectCircuit = useStudio((s) => s.selectCircuit)
 
   const credited = creditedSecurity(circuit, verdict)
@@ -133,7 +140,8 @@ function CircuitRow({ circuit, verdict }: { circuit: CircuitResult; verdict: Ver
   const statusWords = { meets: 'meets', near: 'near', misses: 'misses' }[targetStatus(credited.bits)]
   const label =
     `${circuit.name}: ${credited.bits} bits ${credited.regime}, ${statusWords} the ${TARGET_BITS}-bit target` +
-    (view === 'detailed' ? `, limited by ${limiting.join(' and ')}, ${size} KiB expected` : '')
+    (view === 'detailed' ? `, limited by ${limiting.join(' and ')}, ${size} KiB expected` : '') +
+    (isEdited ? ', edited' : '')
 
   return (
     <button
@@ -150,7 +158,10 @@ function CircuitRow({ circuit, verdict }: { circuit: CircuitResult; verdict: Ver
       }
     >
       <StatusMark bits={credited.bits} />
-      <span className="truncate">{circuit.name}</span>
+      <span className="truncate">
+        {circuit.name}
+        {isEdited && <span className="ml-1 text-xs text-primary">●</span>}
+      </span>
       <span className="font-mono whitespace-nowrap tabular-nums">
         {credited.bits}
         {showRegime && <span className="ml-1 text-xs text-muted-foreground">{credited.regime}</span>}

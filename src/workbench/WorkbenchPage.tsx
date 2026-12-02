@@ -4,6 +4,7 @@
 import { useStudio } from '@/state/studio'
 import { CircuitList } from './CircuitList'
 import { ResultsPane } from './ResultsPane'
+import { ParameterForm } from './ParameterForm'
 import { PresetPicker } from './PresetPicker'
 
 const pane = 'border-border p-4 lg:min-h-0 lg:overflow-auto'
@@ -27,7 +28,7 @@ export function WorkbenchPage() {
           <CircuitList />
         </section>
         <section aria-label="Parameters" className={`${pane} border-b lg:border-b-0`}>
-          <p className="text-sm text-muted-foreground">The parameter form arrives in Phase D.</p>
+          <ParameterForm />
         </section>
         <section aria-label="Results" className={`${pane} lg:border-l`}>
           <ResultsPane />
