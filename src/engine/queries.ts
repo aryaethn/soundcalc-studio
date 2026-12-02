@@ -6,12 +6,17 @@ import { useSyncExternalStore } from 'react'
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import { buildScenarioToml } from '@/state/scenario'
 import { useStudio } from '@/state/studio'
-import { engine } from './client'
+import { engine, sizeEngine } from './client'
 import type { ZkvmResult } from './protocol'
 
-/** The engine's boot status, re-rendering whenever it changes. */
+/** The live engine's boot status, re-rendering whenever it changes. */
 export function useEngineStatus() {
   return useSyncExternalStore(engine.subscribe, engine.getStatus)
+}
+
+/** The worst-case size engine's status ('idle' until first used). */
+export function useSizeEngineStatus() {
+  return useSyncExternalStore(sizeEngine.subscribe, sizeEngine.getStatus)
 }
 
 export function usePresets() {
@@ -86,4 +91,23 @@ function lastAccepted(queryClient: QueryClient, presetId: string): ZkvmResult | 
     .findAll({ queryKey: ['zkvm', presetId], predicate: (query) => query.state.status === 'success' })
     .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
   return successes[0]?.state.data as ZkvmResult | undefined
+}
+
+/**
+ * Worst-case proof size of every circuit, from the second worker. Slow
+ * (up to ~440 ms for ZisK), so it runs beside the live results, never in
+ * front of them. TanStack Query passes an AbortSignal and aborts it when
+ * the key changes (a new edit) while the job runs; the worker then stops
+ * between two circuits instead of finishing outdated work.
+ */
+export function useWorstCase(presetId: string) {
+  const overrides = useStudio((s) => s.overrides)
+  const presetToml = usePresetToml(presetId)
+  return useQuery({
+    queryKey: ['worstCase', presetId, overrides],
+    queryFn: ({ signal }) =>
+      sizeEngine.request({ type: 'worstCase', toml: buildScenarioToml(presetToml.data!, overrides) }, { signal }),
+    enabled: presetToml.data !== undefined,
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === presetId ? previous : undefined),
+  })
 }

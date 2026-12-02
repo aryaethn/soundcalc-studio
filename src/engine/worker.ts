@@ -3,18 +3,25 @@
 //
 // It talks to the page only through messages (see protocol.ts):
 //   - it pushes status updates while booting (no request needed),
-//   - it answers each request with a response carrying the same id.
+//   - it answers each request with a response carrying the same id,
+//   - it runs one request at a time, in arrival order; a cancel message
+//     skips that queue and stops a long job between two circuits.
+//
+// The app runs two of these: one for live results, one for slow
+// worst-case sizes, so a slow job never delays an edit's result.
 
 import { loadPyodide, type PyodideAPI } from 'pyodide'
 import type { PyCallable } from 'pyodide/ffi'
 import bridgeSource from './bridge.py?raw'
-import type {
-  EngineRequest,
-  EngineStatus,
-  RequestEnvelope,
-  ResponseMap,
-  SoundcalcSource,
-  WorkerMessage,
+import {
+  CANCELLED,
+  type EngineRequest,
+  type EngineStatus,
+  type RequestEnvelope,
+  type ResponseMap,
+  type SoundcalcSource,
+  type WorkerMessage,
+  type WorstCaseCircuit,
 } from './protocol'
 
 // Our tsconfig types `self` as a browser window, whose postMessage has a
@@ -26,7 +33,13 @@ const scope = self as unknown as {
 
 const BASE = import.meta.env.BASE_URL
 
-type Bridge = { listPresets: PyCallable; presetToml: PyCallable; computeToml: PyCallable }
+type Bridge = {
+  listPresets: PyCallable
+  presetToml: PyCallable
+  computeToml: PyCallable
+  prepareWorstCase: PyCallable
+  worstCaseAt: PyCallable
+}
 
 function sendStatus(status: EngineStatus) {
   scope.postMessage({ type: 'status', status })
@@ -55,6 +68,8 @@ async function boot(): Promise<Bridge> {
     listPresets: pyodide.globals.get('list_presets'),
     presetToml: pyodide.globals.get('preset_toml'),
     computeToml: pyodide.globals.get('compute_toml'),
+    prepareWorstCase: pyodide.globals.get('prepare_worst_case'),
+    worstCaseAt: pyodide.globals.get('worst_case_at'),
   }
   sendStatus({ stage: 'ready', source, bootMs: Math.round(performance.now() - started) })
   return bridge
@@ -71,7 +86,35 @@ async function fetchOk(url: string): Promise<Response> {
 const ready = boot()
 ready.catch((error: unknown) => sendStatus({ stage: 'failed', error: String(error) }))
 
-function handle(bridge: Bridge, request: EngineRequest): ResponseMap[keyof ResponseMap] {
+// Ids of requests the page cancelled. Checked before a job starts and
+// between circuits of a long one.
+const cancelled = new Set<number>()
+
+class Cancelled extends Error {
+  constructor() {
+    super(CANCELLED)
+  }
+}
+
+function throwIfCancelled(id: number) {
+  if (cancelled.has(id)) throw new Cancelled()
+}
+
+/**
+ * Let the worker's event loop run, so a waiting cancel message is handled.
+ * Not setTimeout(0): browsers clamp nested timeouts to at least 4 ms, which
+ * over 60 circuits would add a quarter of a second. A MessageChannel
+ * message is delivered as soon as the loop is free.
+ */
+const yieldChannel = new MessageChannel()
+function yieldToEventLoop() {
+  return new Promise<void>((resolve) => {
+    yieldChannel.port1.onmessage = () => resolve()
+    yieldChannel.port2.postMessage(null)
+  })
+}
+
+async function handle(bridge: Bridge, id: number, request: EngineRequest): Promise<ResponseMap[keyof ResponseMap]> {
   switch (request.type) {
     case 'listPresets':
       return JSON.parse(bridge.listPresets() as string) as ResponseMap['listPresets']
@@ -79,6 +122,16 @@ function handle(bridge: Bridge, request: EngineRequest): ResponseMap[keyof Respo
       return bridge.presetToml(request.presetId) as ResponseMap['presetToml']
     case 'computeToml':
       return JSON.parse(bridge.computeToml(request.toml) as string) as ResponseMap['computeToml']
+    case 'worstCase': {
+      const count = bridge.prepareWorstCase(request.toml) as number
+      const circuits: WorstCaseCircuit[] = []
+      for (let index = 0; index < count; index++) {
+        await yieldToEventLoop()
+        throwIfCancelled(id)
+        circuits.push(JSON.parse(bridge.worstCaseAt(index) as string) as WorstCaseCircuit)
+      }
+      return circuits
+    }
     default: {
       // If a new request type is added to protocol.ts but not handled here,
       // this line stops compiling.
@@ -88,12 +141,33 @@ function handle(bridge: Bridge, request: EngineRequest): ResponseMap[keyof Respo
   }
 }
 
-scope.onmessage = async (event) => {
-  const { id, request } = event.data
-  try {
-    const bridge = await ready
-    scope.postMessage({ type: 'response', id, ok: true, result: handle(bridge, request) })
-  } catch (error) {
-    scope.postMessage({ type: 'response', id, ok: false, error: String(error) })
+// One job at a time: each request waits for the previous one to finish.
+// Without this, two long jobs could interleave at their yield points and
+// share Python's state.
+let queue: Promise<void> = Promise.resolve()
+
+scope.onmessage = (event) => {
+  const message = event.data
+  if (message.kind === 'cancel') {
+    cancelled.add(message.id)
+    return
   }
+  const { id, request } = message
+  queue = queue.then(async () => {
+    try {
+      throwIfCancelled(id)
+      const bridge = await ready
+      const result = await handle(bridge, id, request)
+      scope.postMessage({ type: 'response', id, ok: true, result })
+    } catch (error) {
+      scope.postMessage({
+        type: 'response',
+        id,
+        ok: false,
+        error: error instanceof Cancelled ? CANCELLED : String(error),
+      })
+    } finally {
+      cancelled.delete(id)
+    }
+  })
 }

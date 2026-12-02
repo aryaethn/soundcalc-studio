@@ -8,6 +8,7 @@ import { useDisplayedResult } from '@/engine/queries'
 import { useStudio } from '@/state/studio'
 import { creditedSecurity, limitingRounds, targetStatus, TARGET_BITS } from './security'
 import { StatusMark } from './StatusMark'
+import { WorstCaseSize } from './WorstCaseSize'
 import { staleClass } from './stale'
 
 // Grid columns per view, shared by the header row and every circuit row so
@@ -81,13 +82,26 @@ function VerdictCard({ zkvm }: { zkvm: ZkvmResult }) {
         </p>
       )}
       {final && (
-        <p className="mt-1 text-sm text-muted-foreground">
-          final proof:{' '}
-          <span className="font-mono text-foreground tabular-nums">
-            {final.expectedProofSizeKib === null ? 'TODO' : `${final.expectedProofSizeKib} KiB`}
-          </span>{' '}
-          expected ({final.name})
-        </p>
+        <div className="mt-1 text-sm text-muted-foreground">
+          <p className="truncate">final proof: {final.name}</p>
+          {/* whitespace-nowrap keeps each "value + unit + label" together;
+              the line may wrap between them, never inside one. */}
+          <p>
+            <span className="whitespace-nowrap">
+              <span className="font-mono text-foreground tabular-nums">
+                {final.expectedProofSizeKib === null ? 'TODO' : `${final.expectedProofSizeKib} KiB`}
+              </span>{' '}
+              expected
+            </span>{' '}
+            ·{' '}
+            <span className="whitespace-nowrap">
+              <span className="text-foreground">
+                <WorstCaseSize circuitName={final.name} />
+              </span>{' '}
+              worst case
+            </span>
+          </p>
+        </div>
       )}
     </div>
   )

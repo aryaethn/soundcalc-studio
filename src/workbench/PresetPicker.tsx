@@ -19,8 +19,11 @@ export function PresetPicker() {
       >
         {presets.data ? (
           presets.data.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name} {p.version}
+            // Presets soundcalc can't load stay visible but can't be picked,
+            // so it's clear they exist and why they're unavailable.
+            <option key={p.id} value={p.id} disabled={p.problem !== null} title={p.problem ?? undefined}>
+              {[p.name, p.version].filter(Boolean).join(' ')}
+              {p.problem && (p.problem.startsWith('KeyError') ? ' (incomplete config)' : ' (can’t be loaded)')}
             </option>
           ))
         ) : (

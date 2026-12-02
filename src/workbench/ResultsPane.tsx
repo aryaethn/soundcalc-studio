@@ -4,6 +4,7 @@ import { SegmentedSwitch } from '@/components/SegmentedSwitch'
 import { useDisplayedResult } from '@/engine/queries'
 import { useStudio } from '@/state/studio'
 import { RoundTable } from './RoundTable'
+import { WorstCaseSize } from './WorstCaseSize'
 import { staleClass } from './stale'
 
 export function ResultsPane() {
@@ -19,7 +20,7 @@ export function ResultsPane() {
   if (!circuit) return <p className="text-sm text-muted-foreground">Select a circuit.</p>
 
   const totals = Object.entries(circuit.securityLevels).map(([regime, rounds]) => `${regime} ${rounds.total}`)
-  const size = circuit.expectedProofSizeKib === null ? 'size TODO' : `${circuit.expectedProofSizeKib} KiB expected`
+  const expected = circuit.expectedProofSizeKib === null ? 'TODO' : `${circuit.expectedProofSizeKib} KiB`
 
   return (
     <>
@@ -32,7 +33,11 @@ export function ResultsPane() {
           <div className="min-w-0">
             <h2 className="truncate font-medium">{circuit.name}</h2>
             <p className="text-sm text-muted-foreground">
-              {totals.join(' · ')} bits · {size}
+              <span className="whitespace-nowrap">{totals.join(' · ')} bits</span> ·{' '}
+              <span className="whitespace-nowrap">{expected} expected</span> ·{' '}
+              <span className="whitespace-nowrap">
+                <WorstCaseSize circuitName={circuit.name} /> worst case
+              </span>
             </p>
           </div>
           <SegmentedSwitch

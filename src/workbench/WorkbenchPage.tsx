@@ -1,6 +1,8 @@
 // The workbench: a toolbar above three panes (circuits | parameters | results).
 // On large screens each pane scrolls on its own; below lg they stack.
 
+import { useEffect } from 'react'
+import { useDisplayedResult } from '@/engine/queries'
 import { useStudio } from '@/state/studio'
 import { CircuitList } from './CircuitList'
 import { ResultsPane } from './ResultsPane'
@@ -18,6 +20,7 @@ const gridColumns = {
 
 export function WorkbenchPage() {
   const view = useStudio((s) => s.circuitListView)
+  useSelectWeakestOnOpen()
   return (
     <div className="flex flex-col lg:h-full">
       <div className="flex items-center gap-4 border-b border-border px-4 py-2">
@@ -36,4 +39,21 @@ export function WorkbenchPage() {
       </div>
     </div>
   )
+}
+
+/**
+ * When a zkVM opens (nothing selected yet), select its weakest circuit once
+ * the first result arrives. An effect, not a derived value: the choice must
+ * stay put afterwards, even if a later edit makes another circuit weakest.
+ */
+function useSelectWeakestOnOpen() {
+  const presetId = useStudio((s) => s.presetId)
+  const selected = useStudio((s) => s.selectedCircuit)
+  const selectCircuit = useStudio((s) => s.selectCircuit)
+  const shown = useDisplayedResult(presetId)
+  const weakest = 'data' in shown ? shown.data.verdict.weakestCircuit : null
+
+  useEffect(() => {
+    if (selected === null && weakest !== null) selectCircuit(weakest)
+  }, [selected, weakest, selectCircuit])
 }

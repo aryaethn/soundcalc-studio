@@ -3,7 +3,8 @@
 // middle row scrolls inside it.
 
 import { Link, Outlet } from '@tanstack/react-router'
-import { useEngineStatus } from '@/engine/queries'
+import type { EngineStatus } from '@/engine/protocol'
+import { useEngineStatus, useSizeEngineStatus } from '@/engine/queries'
 
 export function AppShell() {
   return (
@@ -32,27 +33,15 @@ export function AppShell() {
 
 function EngineFooter() {
   const status = useEngineStatus()
-
-  let label: string
-  switch (status.stage) {
-    case 'loading-runtime':
-      label = 'Starting Python…'
-      break
-    case 'loading-soundcalc':
-      label = 'Loading soundcalc…'
-      break
-    case 'ready':
-      label = `Engine ready (${(status.bootMs / 1000).toFixed(1)} s)`
-      break
-    case 'failed':
-      label = `Engine failed: ${status.error}`
-      break
-  }
+  const sizeStatus = useSizeEngineStatus()
 
   return (
     <footer className="flex items-center justify-between gap-4 border-t border-border px-4 py-1.5 text-xs text-muted-foreground">
       {/* role="status": screen readers announce changes politely. */}
-      <span role="status">{label}</span>
+      <span role="status">
+        Engine: {statusLabel(status)}
+        {sizeStatus.stage !== 'idle' && ` · worst-case sizes: ${statusLabel(sizeStatus)}`}
+      </span>
       {status.stage === 'ready' && (
         <a
           className="font-mono hover:text-foreground"
@@ -65,4 +54,21 @@ function EngineFooter() {
       )}
     </footer>
   )
+}
+
+function statusLabel(status: EngineStatus): string {
+  // A switch over every stage with a return in each case: if a stage is
+  // added to EngineStatus, TypeScript reports this function as incomplete.
+  switch (status.stage) {
+    case 'idle':
+      return 'not started'
+    case 'loading-runtime':
+      return 'starting Python…'
+    case 'loading-soundcalc':
+      return 'loading soundcalc…'
+    case 'ready':
+      return `ready (${(status.bootMs / 1000).toFixed(1)} s)`
+    case 'failed':
+      return `failed: ${status.error}`
+  }
 }

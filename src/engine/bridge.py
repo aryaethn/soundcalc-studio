@@ -34,8 +34,20 @@ def list_presets() -> str:
             continue
         with open(toml_path, "rb") as f:
             header = tomllib.load(f)["zkevm"]
+        # Try building it (about 27 ms for all presets together) so the
+        # picker can mark presets whose config is incomplete upstream.
+        try:
+            zkVM.load_from_toml(toml_path)
+            problem = None
+        except Exception as error:
+            problem = f"{type(error).__name__}: {error}"
         presets.append(
-            {"id": directory.name, "name": header["name"], "version": header.get("version")}
+            {
+                "id": directory.name,
+                "name": header["name"],
+                "version": header.get("version"),
+                "problem": problem,
+            }
         )
     return json.dumps(presets)
 
@@ -86,4 +98,33 @@ def _compute_file(toml_path: Path) -> str:
     return json.dumps(
         {"name": vm.get_name(), "version": vm.version, "verdict": verdict, "circuits": circuits},
         allow_nan=False,
+    )
+
+
+# ---- Worst-case proof size (slow: up to ~440 ms for all of ZisK) ----
+# Run by the second worker one circuit at a time, so the worker can stop
+# between circuits when a newer edit makes the job outdated.
+
+WORST_CASE_PATH = Path("/tmp/studio_worst_case.toml")
+_worst_case_circuits = []
+
+
+def prepare_worst_case(text: str) -> int:
+    """Load a scenario for worst-case sizing; returns the number of circuits."""
+    global _worst_case_circuits
+    WORST_CASE_PATH.write_text(text)
+    _worst_case_circuits = zkVM.load_from_toml(WORST_CASE_PATH).get_circuits()
+    return len(_worst_case_circuits)
+
+
+def worst_case_at(index: int) -> str:
+    """Worst-case proof size (no Merkle path sharing) of one prepared circuit."""
+    circuit = _worst_case_circuits[index]
+    bits = None if circuit.proof_size_todo else circuit.get_proof_size_bits()
+    return json.dumps(
+        {
+            "name": circuit.get_name(),
+            "worstProofSizeBits": bits,
+            "worstProofSizeKib": None if bits is None else bits // KIB,
+        }
     )
