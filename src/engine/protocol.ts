@@ -43,12 +43,14 @@ export type SoundcalcSource = { repo: string; commit: string; date: string }
 
 export type EngineRequest =
   | { type: 'listPresets' }
-  | { type: 'compute'; presetId: string }
+  | { type: 'presetToml'; presetId: string }
+  | { type: 'computeToml'; toml: string }
 
 /** What each request type resolves to. */
 export type ResponseMap = {
   listPresets: PresetInfo[]
-  compute: ZkvmResult
+  presetToml: string
+  computeToml: ZkvmResult
 }
 
 /** Every request travels with an id so its reply can be matched to it. */

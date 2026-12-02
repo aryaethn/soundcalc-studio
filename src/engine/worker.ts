@@ -26,7 +26,7 @@ const scope = self as unknown as {
 
 const BASE = import.meta.env.BASE_URL
 
-type Bridge = { listPresets: PyCallable; compute: PyCallable }
+type Bridge = { listPresets: PyCallable; presetToml: PyCallable; computeToml: PyCallable }
 
 function sendStatus(status: EngineStatus) {
   scope.postMessage({ type: 'status', status })
@@ -53,7 +53,8 @@ async function boot(): Promise<Bridge> {
 
   const bridge: Bridge = {
     listPresets: pyodide.globals.get('list_presets'),
-    compute: pyodide.globals.get('compute'),
+    presetToml: pyodide.globals.get('preset_toml'),
+    computeToml: pyodide.globals.get('compute_toml'),
   }
   sendStatus({ stage: 'ready', source, bootMs: Math.round(performance.now() - started) })
   return bridge
@@ -74,8 +75,10 @@ function handle(bridge: Bridge, request: EngineRequest): ResponseMap[keyof Respo
   switch (request.type) {
     case 'listPresets':
       return JSON.parse(bridge.listPresets() as string) as ResponseMap['listPresets']
-    case 'compute':
-      return JSON.parse(bridge.compute(request.presetId) as string) as ResponseMap['compute']
+    case 'presetToml':
+      return bridge.presetToml(request.presetId) as ResponseMap['presetToml']
+    case 'computeToml':
+      return JSON.parse(bridge.computeToml(request.toml) as string) as ResponseMap['computeToml']
     default: {
       // If a new request type is added to protocol.ts but not handled here,
       // this line stops compiling.

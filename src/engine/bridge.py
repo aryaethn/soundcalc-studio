@@ -40,8 +40,27 @@ def list_presets() -> str:
     return json.dumps(presets)
 
 
+def preset_toml(preset_id: str) -> str:
+    """The preset's TOML text, untouched. The page applies edits to it."""
+    return _preset_path(preset_id).read_text()
+
+
+SCENARIO_PATH = Path("/tmp/studio_scenario.toml")
+
+
+def compute_toml(text: str) -> str:
+    """Compute from TOML text, through soundcalc's public file loader."""
+    SCENARIO_PATH.write_text(text)
+    return _compute_file(SCENARIO_PATH)
+
+
 def compute(preset_id: str) -> str:
-    vm = zkVM.load_from_toml(_preset_path(preset_id))
+    """Compute a preset straight from its file (used by the native parity reference)."""
+    return _compute_file(_preset_path(preset_id))
+
+
+def _compute_file(toml_path: Path) -> str:
+    vm = zkVM.load_from_toml(toml_path)
     circuits = []
     for circuit in vm.get_circuits():
         if circuit.proof_size_todo:
