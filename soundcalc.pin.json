@@ -1,0 +1,6 @@
+{
+  "repo": "aryaethn/soundcalc",
+  "commit": "40b7afbb40243e9e4542920264647366181abede",
+  "date": "2026-12-02",
+  "note": "Fork commit with the tomllib fix (ethereum/soundcalc#99). Switch back to ethereum/soundcalc once that PR merges."
+}
