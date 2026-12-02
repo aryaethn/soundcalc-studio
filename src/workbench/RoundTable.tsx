@@ -39,7 +39,9 @@ export function RoundTable({ circuit, view }: { circuit: CircuitResult; view: Ro
           const isLimiting = !isTotal && limiting.get(regime)!.has(round)
           return (
             <Fragment key={regime}>
-              <td className={`py-1 text-right font-mono whitespace-nowrap tabular-nums ${isLimiting ? 'font-semibold' : ''}`}>
+              <td
+                className={`py-1 text-right font-mono whitespace-nowrap tabular-nums ${isLimiting ? 'font-semibold' : ''}`}
+              >
                 {bits ?? '–'}
                 {/* Fixed-width slot so numbers stay right-aligned whether or not the marker is there. */}
                 <span aria-hidden className="inline-block w-4 text-center text-xs">
@@ -81,7 +83,9 @@ export function RoundTable({ circuit, view }: { circuit: CircuitResult; view: Ro
               {view === 'numbers' && (
                 <th scope="col" className="py-1 text-right font-medium">
                   <span aria-hidden>vs {TARGET_BITS}</span>
-                  <span className="sr-only">{regime} slack against the {TARGET_BITS}-bit target</span>
+                  <span className="sr-only">
+                    {regime} slack against the {TARGET_BITS}-bit target
+                  </span>
                 </th>
               )}
             </Fragment>
@@ -108,9 +112,7 @@ function SlackCell({ bits }: { bits: number | undefined }) {
   // The sign carries the meaning; color only reinforces it. "−" is the
   // real minus sign (U+2212), as wide as "+" in tabular figures.
   const text = slack > 0 ? `+${slack}` : slack < 0 ? `−${-slack}` : '0'
-  return (
-    <td className={`py-1 text-right font-mono text-xs tabular-nums ${slackColor[targetStatus(bits)]}`}>{text}</td>
-  )
+  return <td className={`py-1 text-right font-mono text-xs tabular-nums ${slackColor[targetStatus(bits)]}`}>{text}</td>
 }
 
 // ---- Dot strip ----

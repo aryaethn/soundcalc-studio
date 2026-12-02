@@ -47,8 +47,7 @@ export function useZkvmResult(presetId: string) {
     // While an edit recomputes, keep showing the previous result for the
     // same preset instead of flashing "Computing…". Never carry results
     // over to a different preset.
-    placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[1] === presetId ? previous : undefined,
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === presetId ? previous : undefined),
   })
 }
 
@@ -73,7 +72,9 @@ export function useDisplayedResult(presetId: string): DisplayedResult {
   if (query.isSuccess && !query.isPlaceholderData) return { state: 'current', data: query.data }
   const fallback = query.data ?? lastAccepted(queryClient, presetId)
   if (query.isError) {
-    return fallback ? { state: 'rejected', data: fallback, error: query.error } : { state: 'failed', error: query.error }
+    return fallback
+      ? { state: 'rejected', data: fallback, error: query.error }
+      : { state: 'failed', error: query.error }
   }
   return fallback ? { state: 'updating', data: fallback } : { state: 'pending' }
 }

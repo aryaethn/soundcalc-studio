@@ -64,5 +64,7 @@ async function fetchSoundcalc() {
   await mkdir(outDir, { recursive: true })
   await writeFile(path.join(outDir, 'soundcalc.zip'), zip)
   await writeFile(metaPath, JSON.stringify({ repo: pin.repo, commit: pin.commit, date: pin.date }, null, 2) + '\n')
-  console.log(`engine: soundcalc ${pin.commit.slice(0, 7)}: ${Object.keys(files).length} files, ${(zip.length / 1024).toFixed(0)} KiB zipped`)
+  console.log(
+    `engine: soundcalc ${pin.commit.slice(0, 7)}: ${Object.keys(files).length} files, ${(zip.length / 1024).toFixed(0)} KiB zipped`,
+  )
 }

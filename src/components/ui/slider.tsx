@@ -1,5 +1,5 @@
-import { Slider as SliderPrimitive } from "@base-ui/react/slider"
-import { cn } from "cn"
+import { Slider as SliderPrimitive } from '@base-ui/react/slider'
+import { cn } from 'cn'
 
 // Studio change: `thumbLabel` gives each thumb's hidden <input> an
 // accessible name (the original shadcn component had no way to pass one).
@@ -12,15 +12,11 @@ function Slider({
   thumbLabel,
   ...props
 }: SliderPrimitive.Root.Props & { thumbLabel?: string }) {
-  const _values = Array.isArray(value)
-    ? value
-    : Array.isArray(defaultValue)
-      ? defaultValue
-      : [min, max]
+  const _values = Array.isArray(value) ? value : Array.isArray(defaultValue) ? defaultValue : [min, max]
 
   return (
     <SliderPrimitive.Root
-      className={cn("data-horizontal:w-full data-vertical:h-full", className)}
+      className={cn('data-horizontal:w-full data-vertical:h-full', className)}
       data-slot="slider"
       defaultValue={defaultValue}
       value={value}

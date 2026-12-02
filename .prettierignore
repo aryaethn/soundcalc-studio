@@ -1,0 +1,5 @@
+# Generated or downloaded files
+dist
+public/pyodide
+public/engine
+pnpm-lock.yaml

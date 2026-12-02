@@ -36,7 +36,9 @@ export function FieldRow({
           {spec.label}
           {edited && (
             <>
-              <span aria-hidden className="ml-1 text-xs text-primary">●</span>
+              <span aria-hidden className="ml-1 text-xs text-primary">
+                ●
+              </span>
               <span className="sr-only"> (edited)</span>
             </>
           )}
@@ -53,7 +55,12 @@ export function FieldRow({
       </div>
       <div>
         {edited && (
-          <Button variant="ghost" size="icon-xs" aria-label={`Reset ${spec.label} to the preset value`} onClick={onReset}>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={`Reset ${spec.label} to the preset value`}
+            onClick={onReset}
+          >
             <RotateCcw />
           </Button>
         )}
@@ -92,7 +99,12 @@ function Control({ id, spec, value, onCommit, describedBy }: ControlProps) {
       const current = Math.round(1 / value)
       const options = [...new Set([2, 4, 8, 16, 32, 64, current])].sort((a, b) => a - b)
       return (
-        <select {...common} className={selectClass} value={current} onChange={(e) => onCommit(1 / Number(e.target.value))}>
+        <select
+          {...common}
+          className={selectClass}
+          value={current}
+          onChange={(e) => onCommit(1 / Number(e.target.value))}
+        >
           {options.map((b) => (
             <option key={b} value={b}>
               {b} (ρ = 1/{b})
@@ -108,7 +120,8 @@ function Control({ id, spec, value, onCommit, describedBy }: ControlProps) {
     case 'intList': {
       if (!Array.isArray(value) || !value.every((v) => typeof v === 'number')) break
       const list = value as number[]
-      const commitAt = (index: number, next: TomlValue) => onCommit(list.map((v, i) => (i === index ? (next as number) : v)))
+      const commitAt = (index: number, next: TomlValue) =>
+        onCommit(list.map((v, i) => (i === index ? (next as number) : v)))
       return (
         <div className="flex flex-wrap gap-1.5" role="group" aria-label={spec.label}>
           {list.map((item, index) =>

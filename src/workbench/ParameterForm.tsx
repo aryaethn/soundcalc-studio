@@ -37,7 +37,9 @@ export function ParameterForm() {
       <div role="alert" className="mb-4 rounded-lg border border-status-misses/40 p-3 text-sm">
         <p className="font-medium text-status-misses">soundcalc rejected this combination</p>
         <p className="mt-1 font-mono text-xs break-words">{lastLine(shown.error.message)}</p>
-        <p className="mt-1 text-muted-foreground">The results show the last accepted values. Change or reset a parameter to continue.</p>
+        <p className="mt-1 text-muted-foreground">
+          The results show the last accepted values. Change or reset a parameter to continue.
+        </p>
       </div>
     ) : null
 
@@ -60,8 +62,8 @@ export function ParameterForm() {
         <div className="min-w-0">
           <h2 className="truncate font-medium">{circuitName}</h2>
           <p className="text-xs text-muted-foreground">
-            {model.family} · {editedCount === 0 ? 'preset values' : `${editedCount} edited`} · changes apply on Enter or when
-            you leave a field
+            {model.family} · {editedCount === 0 ? 'preset values' : `${editedCount} edited`} · changes apply on Enter or
+            when you leave a field
           </p>
         </div>
         {editedCount > 0 && (
@@ -73,8 +75,8 @@ export function ParameterForm() {
 
       {!model.hasMetadata && (
         <p className="mt-3 rounded-md bg-muted p-2 text-xs text-muted-foreground">
-          A detailed form for {model.family} circuits comes in v1. These fields are read from the TOML as they are; soundcalc
-          may not use every one.
+          A detailed form for {model.family} circuits comes in v1. These fields are read from the TOML as they are;
+          soundcalc may not use every one.
         </p>
       )}
 
@@ -88,7 +90,9 @@ export function ParameterForm() {
             // Setting a field back to its preset value removes the override,
             // so the overrides only ever hold real changes.
             onCommit={(value) =>
-              sameValue(value, field.original) ? resetParam(circuitName, field.key) : setParam(circuitName, field.key, value)
+              sameValue(value, field.original)
+                ? resetParam(circuitName, field.key)
+                : setParam(circuitName, field.key, value)
             }
             onReset={() => resetParam(circuitName, field.key)}
           />

@@ -171,8 +171,12 @@ export function buildFormModel(section: TomlTable): FormModel {
 function inferSpec(key: string, value: TomlValue): FieldSpec {
   const label = key
   if (typeof value === 'boolean') return { kind: 'bool', label }
-  if (typeof value === 'number') return Number.isInteger(value) ? { kind: 'int', label, min: 0 } : { kind: 'float', label, min: -Infinity, max: Infinity }
-  if (Array.isArray(value) && value.every((v) => typeof v === 'number' && Number.isInteger(v))) return { kind: 'intList', label, min: 0 }
+  if (typeof value === 'number')
+    return Number.isInteger(value)
+      ? { kind: 'int', label, min: 0 }
+      : { kind: 'float', label, min: -Infinity, max: Infinity }
+  if (Array.isArray(value) && value.every((v) => typeof v === 'number' && Number.isInteger(v)))
+    return { kind: 'intList', label, min: 0 }
   return { kind: 'readonly', label }
 }
 

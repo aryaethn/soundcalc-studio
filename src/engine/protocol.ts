@@ -42,9 +42,7 @@ export type SoundcalcSource = { repo: string; commit: string; date: string }
 // ---- Page → worker ----
 
 export type EngineRequest =
-  | { type: 'listPresets' }
-  | { type: 'presetToml'; presetId: string }
-  | { type: 'computeToml'; toml: string }
+  { type: 'listPresets' } | { type: 'presetToml'; presetId: string } | { type: 'computeToml'; toml: string }
 
 /** What each request type resolves to. */
 export type ResponseMap = {
