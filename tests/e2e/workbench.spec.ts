@@ -38,6 +38,10 @@ async function expectVerdict(card: Locator, result: NativeResult, worst: NativeW
 
 test('every preset: verdict and final proof sizes match native soundcalc', async ({ page }) => {
   await open(page)
+  // The picker stays disabled (showing "Loading…") until the preset list
+  // arrives, which can be after the engine reports ready. Wait for the
+  // thing this test needs, not for a signal that usually comes first.
+  await expect(picker(page)).toBeEnabled()
   // Read options through Playwright's locators (runs in Node; no DOM types needed).
   const optionLocators = await picker(page).locator('option').all()
   const options = await Promise.all(
@@ -45,6 +49,11 @@ test('every preset: verdict and final proof sizes match native soundcalc', async
       id: (await option.getAttribute('value'))!,
       disabled: await option.isDisabled(),
     })),
+  )
+  expect(options.map((o) => `preset:${o.id}`).sort()).toEqual(
+    Object.keys(native)
+      .filter((k) => k.startsWith('preset:'))
+      .sort(),
   )
   for (const { id, disabled } of options) {
     const outcome = native[`preset:${id}`]
