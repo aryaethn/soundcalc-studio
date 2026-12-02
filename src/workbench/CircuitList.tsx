@@ -2,10 +2,10 @@
 // soundcalc's (pipeline) order. Compact rows show the credited bits; the
 // detailed view adds the limiting round and expected size.
 
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { SegmentedSwitch } from '@/components/SegmentedSwitch'
 import type { CircuitResult, Verdict, ZkvmResult } from '@/engine/protocol'
 import { useZkvmResult } from '@/engine/queries'
-import { type CircuitListView, useStudio } from '@/state/studio'
+import { useStudio } from '@/state/studio'
 import { creditedSecurity, limitingRounds, targetStatus, TARGET_BITS } from './security'
 import { StatusMark } from './StatusMark'
 
@@ -91,19 +91,15 @@ function ViewSwitch() {
   const view = useStudio((s) => s.circuitListView)
   const setView = useStudio((s) => s.setCircuitListView)
   return (
-    <ToggleGroup
-      aria-label="Circuit list detail"
-      size="sm"
-      variant="outline"
-      spacing={0}
-      value={[view]}
-      // Base UI reports an empty array when the pressed item is clicked
-      // again; one of the two views must always be active, so ignore that.
-      onValueChange={(value) => value[0] && setView(value[0] as CircuitListView)}
-    >
-      <ToggleGroupItem value="compact">Compact</ToggleGroupItem>
-      <ToggleGroupItem value="detailed">Detailed</ToggleGroupItem>
-    </ToggleGroup>
+    <SegmentedSwitch
+      label="Circuit list detail"
+      value={view}
+      onChange={setView}
+      options={[
+        { value: 'compact', label: 'Compact' },
+        { value: 'detailed', label: 'Detailed' },
+      ]}
+    />
   )
 }
 

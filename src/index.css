@@ -76,9 +76,11 @@
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
     --radius: 0.625rem;
-    /* Security vs target. Always paired with an icon, never color alone. */
-    --status-meets: oklch(0.55 0.14 150);
-    --status-near: oklch(0.62 0.15 70);
+    /* Security vs target. Always paired with an icon or sign, never color
+       alone. Light values are ≥ 4.5:1 on white so they also pass WCAG AA
+       as text (dark values are ≥ 6.8:1 on the dark background). */
+    --status-meets: oklch(0.527 0.137 150);
+    --status-near: oklch(0.555 0.146 49);
     --status-misses: oklch(0.577 0.245 27.325);
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
