@@ -13,6 +13,11 @@ import soundcalc
 from soundcalc.common.utils import KIB
 from soundcalc.zkvms.zkvm import zkVM
 
+# Private in soundcalc (leading underscore), so a refactor may rename it.
+# We still call it rather than copy its logic: the verdict must be exactly
+# the one soundcalc's own reports show. The parity check catches a rename.
+from soundcalc.report_md import _best_security_across_circuits
+
 ZKVMS_DIR = Path(soundcalc.__file__).parent / "zkvms"
 
 
@@ -51,8 +56,15 @@ def compute(preset_id: str) -> str:
                 "expectedProofSizeKib": None if expected_bits is None else expected_bits // KIB,
             }
         )
+    best = _best_security_across_circuits(vm.get_circuits())
+    verdict = {
+        "securityBits": best["security_bits"],
+        "regime": best["regime"],  # "UDR", "JBR", ..., "mixed" or "N/A"
+        "weakestCircuit": best["circuit"].get_name() if best["circuit"] else None,
+    }
     # allow_nan=False: fail loudly instead of emitting Infinity/NaN, which
     # JavaScript's JSON.parse cannot read.
     return json.dumps(
-        {"name": vm.get_name(), "version": vm.version, "circuits": circuits}, allow_nan=False
+        {"name": vm.get_name(), "version": vm.version, "verdict": verdict, "circuits": circuits},
+        allow_nan=False,
     )

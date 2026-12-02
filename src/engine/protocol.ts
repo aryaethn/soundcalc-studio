@@ -17,7 +17,24 @@ export type CircuitResult = {
   expectedProofSizeKib: number | null
 }
 
-export type ZkvmResult = { name: string; version: string | null; circuits: CircuitResult[] }
+/**
+ * soundcalc's zkVM-level verdict: the regime with the best worst case and
+ * that regime's weakest circuit. "mixed" when no regime covers every
+ * circuit (each circuit is then credited with its own best regime).
+ */
+export type Verdict = {
+  securityBits: number
+  regime: string
+  weakestCircuit: string | null
+}
+
+export type ZkvmResult = {
+  name: string
+  version: string | null
+  verdict: Verdict
+  /** In soundcalc's order: the pipeline, ending with the final proof. */
+  circuits: CircuitResult[]
+}
 
 /** The soundcalc commit the engine is running. */
 export type SoundcalcSource = { repo: string; commit: string; date: string }
