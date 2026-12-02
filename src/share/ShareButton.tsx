@@ -1,22 +1,36 @@
 // "Share": builds a link to the working scenario, copies it, and shows it.
+//
+// Code splitting: the button is in the main bundle (it must appear
+// instantly), the popover's contents are not. Their file starts loading
+// when the pointer or keyboard focus reaches the button ("load on intent"),
+// so it's usually ready by the click. Building and copying the link stay
+// here, in the click itself: browsers allow clipboard writes only shortly
+// after a user action, and waiting for a download could miss that window.
 
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { useEngineStatus } from '@/engine/queries'
 import { useStudio } from '@/state/studio'
 import { encodeShareFragment, shareUrl } from './link'
+import type { CopyState } from './SharePanel'
 
-type CopyState = 'idle' | 'copied' | 'failed'
+// import() with a string the bundler can see becomes a separate file.
+// Calling it again later returns the same promise: the file loads once.
+const loadPanel = () => import('./SharePanel')
+// React.lazy expects a module with a default export; ours is named.
+const SharePanel = lazy(() => loadPanel().then((m) => ({ default: m.SharePanel })))
 
 export function ShareButton() {
   const status = useEngineStatus()
+  const [open, setOpen] = useState(false)
   const [link, setLink] = useState('')
   const [copy, setCopy] = useState<CopyState>('idle')
 
-  async function onOpenChange(open: boolean) {
-    if (!open || status.stage !== 'ready') return
+  async function onOpenChange(next: boolean) {
+    setOpen(next)
+    if (!next || status.stage !== 'ready') return
     // Read the store at click time (getState) rather than subscribing: the
     // button doesn't need to re-render on every edit, only to read once.
     const { presetId, overrides, selectedCircuit } = useStudio.getState()
@@ -25,8 +39,6 @@ export function ShareButton() {
     )
     setLink(url)
     try {
-      // The Clipboard API needs a secure page (https or localhost) and a
-      // user action, both true here; it can still be refused.
       await navigator.clipboard.writeText(url)
       setCopy('copied')
     } catch {
@@ -35,35 +47,22 @@ export function ShareButton() {
   }
 
   return (
-    <Popover onOpenChange={onOpenChange}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
         render={<Button variant="outline" size="sm" disabled={status.stage !== 'ready'} />}
         aria-label="Share this scenario"
+        onPointerEnter={() => void loadPanel()}
+        onFocus={() => void loadPanel()}
       >
         <Link2 aria-hidden />
         Share
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-96">
-        <PopoverTitle>Share this scenario</PopoverTitle>
-        <PopoverDescription>
-          Opens read-only for whoever you send it to. The scenario is stored in the link itself, after the #, which is
-          never sent to a server.
-        </PopoverDescription>
-        <label className="text-xs text-muted-foreground">
-          Link
-          <input
-            readOnly
-            value={link}
-            onFocus={(e) => e.currentTarget.select()}
-            className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 font-mono text-xs"
-          />
-        </label>
-        {/* role="status": the result is announced without moving focus. */}
-        <p role="status" className="text-xs">
-          {copy === 'copied' && 'Copied to the clipboard.'}
-          {copy === 'failed' && 'Couldn’t copy automatically: select the link above and copy it.'}
-        </p>
-      </PopoverContent>
+      {/* Suspense shows its fallback (nothing) while the panel's file loads. */}
+      {open && (
+        <Suspense fallback={null}>
+          <SharePanel link={link} copy={copy} />
+        </Suspense>
+      )}
     </Popover>
   )
 }

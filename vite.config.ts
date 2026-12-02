@@ -34,6 +34,25 @@ function spaFallback(): Plugin {
 export default defineConfig({
   base: BASE,
   plugins: [react(), tailwindcss(), spaFallback()],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              // React in its own file: it's needed everywhere and changes
+              // rarely, so browsers keep it cached across our deploys.
+              // Deliberately narrow: a catch-all "node_modules" group would
+              // also capture libraries that are only loaded lazily (the
+              // popover and dialog machinery) and load them up front again.
+              name: 'react',
+              test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+            },
+          ],
+        },
+      },
+    },
+  },
   // Pyodide loads its own runtime files at run time; Vite's dependency
   // pre-bundling would break those internal paths.
   optimizeDeps: { exclude: ['pyodide'] },
