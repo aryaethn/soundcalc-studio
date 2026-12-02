@@ -145,6 +145,20 @@ test('a deep link inside the site loads the app', async ({ page }) => {
   await expect(page).toHaveURL(/\/soundcalc-studio\/$/)
 })
 
+test('dark theme by default; the switch changes it and the choice is remembered', async ({ page }) => {
+  await page.goto('./')
+  const html = page.locator('html')
+  const toggle = page.getByRole('switch', { name: 'Dark theme' })
+  await expect(html).toHaveClass(/\bdark\b/)
+  await expect(toggle).toBeChecked()
+  await toggle.click()
+  await expect(html).not.toHaveClass(/\bdark\b/)
+  await page.reload()
+  // Applied before React loads (inline script), then reflected by the switch.
+  await expect(html).not.toHaveClass(/\bdark\b/)
+  await expect(page.getByRole('switch', { name: 'Dark theme' })).not.toBeChecked()
+})
+
 test('invalid input is flagged inline and never sent', async ({ page }) => {
   await open(page)
   await circuits(page)

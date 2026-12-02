@@ -1,10 +1,21 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark" style="color-scheme: dark">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>soundcalc Studio</title>
+    <script>
+      // Apply the saved theme before the first paint, so a light-theme user
+      // never sees a dark flash while the app loads. Dark is the default
+      // (set on <html> above). Same key as src/app/theme.ts.
+      try {
+        if (localStorage.getItem('soundcalc-studio:theme') === 'light') {
+          document.documentElement.classList.remove('dark')
+          document.documentElement.style.colorScheme = 'light'
+        }
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -5,6 +5,7 @@
 import { Link, Outlet } from '@tanstack/react-router'
 import type { EngineStatus } from '@/engine/protocol'
 import { useEngineStatus, useSizeEngineStatus } from '@/engine/queries'
+import { ThemeSwitch } from './ThemeSwitch'
 
 export function AppShell() {
   return (
@@ -16,6 +17,9 @@ export function AppShell() {
             Workbench
           </Link>
         </nav>
+        <div className="ml-auto">
+          <ThemeSwitch />
+        </div>
       </header>
 
       {/* min-h-0: a grid row is at least as tall as its content by default,
