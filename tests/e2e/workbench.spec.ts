@@ -2,39 +2,9 @@
 // The parity test proves the engine's numbers; these tests prove the page
 // shows them correctly and that editing works end to end.
 
-import { expect, type Locator, type Page, test } from '@playwright/test'
-import { type NativeResult, type NativeWorstCase, type Outcome, readEditCases, runNative } from '../parity/native.ts'
-
-let native: Record<string, Outcome>
-
-test.beforeAll(() => {
-  native = runNative()
-})
-
-function ok(key: string): { result: NativeResult; worstCase: NativeWorstCase[] } {
-  const outcome = native[key]
-  if ('error' in outcome) throw new Error(`${key} has no native result: ${outcome.error}`)
-  return outcome
-}
-
-const picker = (page: Page) => page.getByRole('combobox', { name: 'zkVM' })
-const verdict = (page: Page) => page.getByRole('group', { name: 'zkVM verdict' })
-const circuits = (page: Page) => page.getByRole('region', { name: 'Circuits' })
-const parameters = (page: Page) => page.getByRole('region', { name: 'Parameters' })
-
-async function open(page: Page) {
-  await page.goto('./')
-  await expect(page.getByRole('status')).toContainText('Engine: ready', { timeout: 60_000 })
-}
-
-async function expectVerdict(card: Locator, result: NativeResult, worst: NativeWorstCase[]) {
-  const final = result.circuits.at(-1)!
-  const finalWorst = worst.find((c) => c.name === final.name)!
-  await expect(card).toContainText(`${result.verdict.securityBits} bits · ${result.verdict.regime}`)
-  if (result.verdict.weakestCircuit) await expect(card).toContainText(`weakest: ${result.verdict.weakestCircuit}`)
-  await expect(card).toContainText(`${final.expectedProofSizeKib} KiB expected`)
-  await expect(card).toContainText(`${finalWorst.worstProofSizeKib} KiB worst case`)
-}
+import { expect, test } from '@playwright/test'
+import { readEditCases } from '../parity/native.ts'
+import { circuits, expectVerdict, native, ok, open, parameters, picker, verdict } from './helpers.ts'
 
 test('every preset: verdict and final proof sizes match native soundcalc', async ({ page }) => {
   await open(page)
@@ -51,12 +21,12 @@ test('every preset: verdict and final proof sizes match native soundcalc', async
     })),
   )
   expect(options.map((o) => `preset:${o.id}`).sort()).toEqual(
-    Object.keys(native)
+    Object.keys(native())
       .filter((k) => k.startsWith('preset:'))
       .sort(),
   )
   for (const { id, disabled } of options) {
-    const outcome = native[`preset:${id}`]
+    const outcome = native()[`preset:${id}`]
     if ('error' in outcome) {
       // soundcalc can't load it: listed, but not selectable.
       expect(disabled, `${id} should be disabled`).toBe(true)
@@ -118,7 +88,7 @@ test('editing in the form gives native soundcalc’s numbers; reset restores the
 
 test('a combination soundcalc rejects shows its error and keeps the last result', async ({ page }) => {
   await open(page)
-  const rejected = native['edit:zisk-rate']
+  const rejected = native()['edit:zisk-rate']
   if (!('error' in rejected)) throw new Error('expected soundcalc to reject zisk-rate')
 
   await circuits(page).getByRole('button', { name: /^Rom:/ }).click()

@@ -5,23 +5,19 @@
 import { useMemo } from 'react'
 import type { TomlTable, TomlValue } from 'smol-toml'
 import { Button } from '@/components/ui/button'
-import { useDisplayedResult, usePresetToml } from '@/engine/queries'
+import { usePresetToml } from '@/engine/queries'
 import { parseToml } from '@/state/scenario'
-import { useStudio } from '@/state/studio'
+import { useScenario, useScenarioResult } from '@/state/scenario-context'
 import { FieldRow } from './ParameterFields'
 import { buildFormModel, formatValue, sameValue } from './params'
 
 const NO_OVERRIDES: Record<string, TomlValue> = {}
 
 export function ParameterForm() {
-  const presetId = useStudio((s) => s.presetId)
-  const circuitName = useStudio((s) => s.selectedCircuit)
-  const circuitOverrides = useStudio((s) => (circuitName && s.overrides[circuitName]) || NO_OVERRIDES)
-  const setParam = useStudio((s) => s.setParam)
-  const resetParam = useStudio((s) => s.resetParam)
-  const resetCircuit = useStudio((s) => s.resetCircuit)
+  const { presetId, selectedCircuit: circuitName, overrides, edit } = useScenario()
+  const circuitOverrides = (circuitName && overrides[circuitName]) || NO_OVERRIDES
   const presetToml = usePresetToml(presetId)
-  const shown = useDisplayedResult(presetId)
+  const shown = useScenarioResult()
 
   // Parsing is cheap but not free; redo it only when the TOML or the
   // selected circuit changes, not on every render.
@@ -62,12 +58,12 @@ export function ParameterForm() {
         <div className="min-w-0">
           <h2 className="truncate font-medium">{circuitName}</h2>
           <p className="text-xs text-muted-foreground">
-            {model.family} · {editedCount === 0 ? 'preset values' : `${editedCount} edited`} · changes apply on Enter or
-            when you leave a field
+            {model.family} · {editedCount === 0 ? 'preset values' : `${editedCount} edited`} ·{' '}
+            {edit ? 'changes apply on Enter or when you leave a field' : 'read-only'}
           </p>
         </div>
-        {editedCount > 0 && (
-          <Button variant="outline" size="sm" onClick={() => resetCircuit(circuitName)}>
+        {edit && editedCount > 0 && (
+          <Button variant="outline" size="sm" onClick={() => edit.resetCircuit(circuitName)}>
             Reset circuit
           </Button>
         )}
@@ -87,14 +83,18 @@ export function ParameterForm() {
             field={field}
             value={field.key in circuitOverrides ? circuitOverrides[field.key] : field.original}
             edited={field.key in circuitOverrides}
-            // Setting a field back to its preset value removes the override,
-            // so the overrides only ever hold real changes.
-            onCommit={(value) =>
-              sameValue(value, field.original)
-                ? resetParam(circuitName, field.key)
-                : setParam(circuitName, field.key, value)
+            // Read-only scenarios pass no handlers, and the row shows plain
+            // values. Setting a field back to its preset value removes the
+            // override, so the overrides only ever hold real changes.
+            onCommit={
+              edit
+                ? (value) =>
+                    sameValue(value, field.original)
+                      ? edit.resetParam(circuitName, field.key)
+                      : edit.setParam(circuitName, field.key, value)
+                : undefined
             }
-            onReset={() => resetParam(circuitName, field.key)}
+            onReset={edit ? () => edit.resetParam(circuitName, field.key) : undefined}
           />
         ))}
       </div>

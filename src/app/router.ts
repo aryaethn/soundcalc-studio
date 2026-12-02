@@ -1,7 +1,8 @@
 // Every route in the app, in one place (code-based routing).
-// Overview, Compare, Sweep, Share and Learn join here in v1.
+// Overview, Compare, Sweep and Learn join here later in v1.
 
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
+import { SharePage } from '@/share/SharePage'
 import { WorkbenchPage } from '@/workbench/WorkbenchPage'
 import { AppShell } from './AppShell'
 import { NotFound } from './NotFound'
@@ -17,7 +18,15 @@ const workbenchRoute = createRoute({
   component: WorkbenchPage,
 })
 
-const routeTree = rootRoute.addChildren([workbenchRoute])
+// A shared scenario, read-only. The scenario itself is in the URL fragment
+// (#v=1&preset=…), which the router passes through untouched.
+const shareRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/share',
+  component: SharePage,
+})
+
+const routeTree = rootRoute.addChildren([workbenchRoute, shareRoute])
 
 export const router = createRouter({
   routeTree,

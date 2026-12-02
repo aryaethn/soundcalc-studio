@@ -4,8 +4,7 @@
 
 import { useSyncExternalStore } from 'react'
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
-import { buildScenarioToml } from '@/state/scenario'
-import { useStudio } from '@/state/studio'
+import { buildScenarioToml, type Overrides } from '@/state/scenario'
 import { engine, sizeEngine } from './client'
 import type { WorstCaseCircuit, ZkvmResult } from './protocol'
 
@@ -27,19 +26,21 @@ export function usePresets() {
 }
 
 /** The preset's original TOML text (cached forever: presets never change). */
-export function usePresetToml(presetId: string) {
+export function usePresetToml(presetId: string, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ['presetToml', presetId],
     queryFn: () => engine.request({ type: 'presetToml', presetId }),
+    enabled,
   })
 }
 
 /**
- * soundcalc's results for the current scenario: the preset plus the user's
- * overrides, sent as edited TOML through soundcalc's public loader.
+ * soundcalc's results for a scenario: the preset plus overrides, sent as
+ * edited TOML through soundcalc's public loader. The scenario is passed in
+ * (not read from the store), so the same hook serves the working scenario
+ * and a shared one.
  */
-export function useZkvmResult(presetId: string) {
-  const overrides = useStudio((s) => s.overrides)
+export function useZkvmResult(presetId: string, overrides: Overrides) {
   const presetToml = usePresetToml(presetId)
 
   return useQuery({
@@ -65,17 +66,31 @@ export type DisplayedResult =
   | { state: 'pending' }
   | { state: 'failed'; error: Error }
 
+type DisplayOptions = {
+  /**
+   * When soundcalc rejects the scenario, show the most recent accepted
+   * result for the same preset instead. Right for the user's own edits;
+   * wrong for a shared scenario, where it would show someone else's numbers.
+   */
+  keepLastAccepted: boolean
+}
+
 /**
- * What the results panes should show. On top of useZkvmResult, it keeps
+ * What the results panes should show. On top of useZkvmResult, it can keep
  * the last accepted result on screen when soundcalc rejects an edit, so
  * the user still sees numbers (marked out of date) next to the error.
  */
-export function useDisplayedResult(presetId: string): DisplayedResult {
-  const query = useZkvmResult(presetId)
+export function useDisplayedResult(
+  presetId: string,
+  overrides: Overrides,
+  { keepLastAccepted }: DisplayOptions,
+): DisplayedResult {
+  const query = useZkvmResult(presetId, overrides)
   const queryClient = useQueryClient()
 
   if (query.isSuccess && !query.isPlaceholderData) return { state: 'current', data: query.data }
-  const fallback = query.data ?? lastAccepted<ZkvmResult>(queryClient, ['zkvm', presetId])
+  const fallback =
+    query.data ?? (keepLastAccepted ? lastAccepted<ZkvmResult>(queryClient, ['zkvm', presetId]) : undefined)
   if (query.isError) {
     return fallback
       ? { state: 'rejected', data: fallback, error: query.error }
@@ -103,8 +118,7 @@ function lastAccepted<T>(queryClient: QueryClient, keyPrefix: unknown[]): T | un
  * the key changes (a new edit) while the job runs; the worker then stops
  * between two circuits instead of finishing outdated work.
  */
-export function useWorstCase(presetId: string) {
-  const overrides = useStudio((s) => s.overrides)
+export function useWorstCase(presetId: string, overrides: Overrides) {
   const presetToml = usePresetToml(presetId)
   return useQuery({
     queryKey: ['worstCase', presetId, overrides],
@@ -120,14 +134,20 @@ export function useWorstCase(presetId: string) {
  * edit is rejected, fall back to the last accepted worst case too, so the
  * page never mixes numbers from two different scenarios.
  */
-export function useDisplayedWorstCase(presetId: string): {
+export function useDisplayedWorstCase(
+  presetId: string,
+  overrides: Overrides,
+  { keepLastAccepted }: DisplayOptions,
+): {
   data: WorstCaseCircuit[] | undefined
   stale: boolean
   failed: boolean
 } {
-  const query = useWorstCase(presetId)
+  const query = useWorstCase(presetId, overrides)
   const queryClient = useQueryClient()
   if (query.isSuccess && !query.isPlaceholderData) return { data: query.data, stale: false, failed: false }
-  const fallback = query.data ?? lastAccepted<WorstCaseCircuit[]>(queryClient, ['worstCase', presetId])
+  const fallback =
+    query.data ??
+    (keepLastAccepted ? lastAccepted<WorstCaseCircuit[]>(queryClient, ['worstCase', presetId]) : undefined)
   return { data: fallback, stale: fallback !== undefined, failed: query.isError && fallback === undefined }
 }

@@ -1,19 +1,18 @@
 // Right pane: the selected circuit's totals, size and per-round table.
 
 import { SegmentedSwitch } from '@/components/SegmentedSwitch'
-import { useDisplayedResult } from '@/engine/queries'
+import { useScenario, useScenarioResult } from '@/state/scenario-context'
 import { useStudio } from '@/state/studio'
 import { RoundTable } from './RoundTable'
 import { WorstCaseSize } from './WorstCaseSize'
 import { staleClass } from './stale'
 
 export function ResultsPane() {
-  const presetId = useStudio((s) => s.presetId)
-  const selectedCircuit = useStudio((s) => s.selectedCircuit)
+  const { selectedCircuit } = useScenario()
   const view = useStudio((s) => s.roundTableView)
   const setView = useStudio((s) => s.setRoundTableView)
   // Same query key as the circuit list, so this reads the same cached result.
-  const shown = useDisplayedResult(presetId)
+  const shown = useScenarioResult()
 
   const data = 'data' in shown ? shown.data : undefined
   const circuit = data?.circuits.find((c) => c.name === selectedCircuit)

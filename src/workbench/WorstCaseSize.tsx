@@ -3,12 +3,10 @@
 // edit recomputes or after a rejected edit, and "–" if there's nothing to
 // show.
 
-import { useDisplayedWorstCase } from '@/engine/queries'
-import { useStudio } from '@/state/studio'
+import { useScenarioWorstCase } from '@/state/scenario-context'
 
 export function WorstCaseSize({ circuitName }: { circuitName: string }) {
-  const presetId = useStudio((s) => s.presetId)
-  const { data, stale, failed } = useDisplayedWorstCase(presetId)
+  const { data, stale, failed } = useScenarioWorstCase()
   const circuit = data?.find((c) => c.name === circuitName)
 
   if (failed) return <span>–</span>

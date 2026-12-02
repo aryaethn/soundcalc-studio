@@ -4,7 +4,7 @@
 
 import { SegmentedSwitch } from '@/components/SegmentedSwitch'
 import type { CircuitResult, Verdict, ZkvmResult } from '@/engine/protocol'
-import { useDisplayedResult } from '@/engine/queries'
+import { useScenario, useScenarioResult } from '@/state/scenario-context'
 import { useStudio } from '@/state/studio'
 import { creditedSecurity, limitingRounds, targetStatus, TARGET_BITS } from './security'
 import { StatusMark } from './StatusMark'
@@ -19,8 +19,7 @@ const columns = {
 }
 
 export function CircuitList() {
-  const presetId = useStudio((s) => s.presetId)
-  const shown = useDisplayedResult(presetId)
+  const shown = useScenarioResult()
 
   if (shown.state === 'pending') return <p className="text-sm text-muted-foreground">Computing…</p>
   if (shown.state === 'failed') return <p className="text-sm text-destructive">{lastLine(shown.error.message)}</p>
@@ -53,7 +52,7 @@ export function CircuitList() {
 }
 
 function VerdictCard({ zkvm }: { zkvm: ZkvmResult }) {
-  const selectCircuit = useStudio((s) => s.selectCircuit)
+  const { selectCircuit } = useScenario()
   const { verdict } = zkvm
   const final = zkvm.circuits.at(-1)
   // How many circuits share the weakest value: with ties, "weakest" is
@@ -142,9 +141,9 @@ function DetailedHeader() {
 
 function CircuitRow({ circuit, verdict }: { circuit: CircuitResult; verdict: Verdict }) {
   const view = useStudio((s) => s.circuitListView)
-  const isSelected = useStudio((s) => s.selectedCircuit === circuit.name)
-  const isEdited = useStudio((s) => circuit.name in s.overrides)
-  const selectCircuit = useStudio((s) => s.selectCircuit)
+  const { selectedCircuit, overrides, selectCircuit } = useScenario()
+  const isSelected = selectedCircuit === circuit.name
+  const isEdited = circuit.name in overrides
 
   const credited = creditedSecurity(circuit, verdict)
   if (!credited) return null

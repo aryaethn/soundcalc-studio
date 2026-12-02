@@ -21,8 +21,9 @@ export function FieldRow({
   field: FormField
   value: TomlValue | undefined
   edited: boolean
-  onCommit: CommitFn
-  onReset: () => void
+  /** Omitted for a read-only scenario: the value is shown as text. */
+  onCommit?: CommitFn
+  onReset?: () => void
 }) {
   const id = useId()
   const helpId = `${id}-help`
@@ -46,7 +47,15 @@ export function FieldRow({
         {!field.inferred && <div className="font-mono text-[11px] break-all text-muted-foreground">{field.key}</div>}
       </div>
       <div className="min-w-0">
-        <Control id={id} spec={spec} value={value} onCommit={onCommit} describedBy={help ? helpId : undefined} />
+        {onCommit ? (
+          <Control id={id} spec={spec} value={value} onCommit={onCommit} describedBy={help ? helpId : undefined} />
+        ) : (
+          // <output> is the HTML element for a displayed value; a <label>
+          // can point at it, so it keeps the field's name for screen readers.
+          <output id={id} aria-describedby={help ? helpId : undefined} className="font-mono text-sm">
+            {formatValue(value, spec)}
+          </output>
+        )}
         {help && (
           <p id={helpId} className="mt-1 text-xs text-muted-foreground">
             {help}
@@ -54,7 +63,7 @@ export function FieldRow({
         )}
       </div>
       <div>
-        {edited && (
+        {edited && onReset && (
           <Button
             variant="ghost"
             size="icon-xs"
