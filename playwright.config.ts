@@ -1,12 +1,17 @@
 // Browser tests: drive the built app like a user and check what it shows
 // against native soundcalc.
 //
-//   pnpm test:e2e                                  builds, serves, tests
-//   E2E_BASE_URL=https://… pnpm test:e2e           tests a deployed site
+//   pnpm test:e2e                       builds, serves, tests
+//   E2E_PREBUILT=1 pnpm test:e2e        serves the existing dist/ (CI)
+//   E2E_BASE_URL=https://aryaethn.github.io/soundcalc-studio/ pnpm test:e2e
+//                                       tests the deployed site
+//
+// The base URL ends in the site's subfolder; tests navigate relative to it
+// ('./'), because '/' would mean the server's root, outside the site.
 
 import { defineConfig } from '@playwright/test'
 
-const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:4173'
+const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:4173/soundcalc-studio/'
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -25,7 +30,7 @@ export default defineConfig({
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
-        command: 'pnpm build && pnpm preview --port 4173 --strictPort',
+        command: `${process.env.E2E_PREBUILT ? '' : 'pnpm build && '}pnpm preview --port 4173 --strictPort`,
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 180_000,

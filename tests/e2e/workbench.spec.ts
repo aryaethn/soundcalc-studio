@@ -23,7 +23,7 @@ const circuits = (page: Page) => page.getByRole('region', { name: 'Circuits' })
 const parameters = (page: Page) => page.getByRole('region', { name: 'Parameters' })
 
 async function open(page: Page) {
-  await page.goto('/')
+  await page.goto('./')
   await expect(page.getByRole('status')).toContainText('Engine: ready', { timeout: 60_000 })
 }
 
@@ -125,6 +125,15 @@ test('a combination soundcalc rejects shows its error and keeps the last result'
     .getByRole('button', { name: /^Reset Blowup/ })
     .click()
   await expect(parameters(page).getByRole('alert')).toHaveCount(0)
+})
+
+test('a deep link inside the site loads the app', async ({ page }) => {
+  // On GitHub Pages this path is served by 404.html (a copy of index.html).
+  await page.goto('./no-such-page')
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+  await page.getByRole('link', { name: 'Back to the workbench' }).click()
+  await expect(page.getByRole('combobox', { name: 'zkVM' })).toBeVisible()
+  await expect(page).toHaveURL(/\/soundcalc-studio\/$/)
 })
 
 test('invalid input is flagged inline and never sent', async ({ page }) => {

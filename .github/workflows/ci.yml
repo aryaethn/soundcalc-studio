@@ -6,9 +6,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Build once, test those exact files, deploy those exact files:
+#   check  → format, lint, type-check + build, parity vs native soundcalc
+#   e2e    → the built site in a real browser vs native soundcalc
+#   deploy → GitHub Pages, only from main and only if both passed
+
 jobs:
-  # Fast checks on every push: formatting, lint, type-check + build, and
-  # parity of every number against native soundcalc (Pyodide under Node).
   check:
     runs-on: ubuntu-latest
     steps:
@@ -27,9 +30,14 @@ jobs:
       - run: pnpm lint
       - run: pnpm build
       - run: pnpm test:parity
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: dist/
+          retention-days: 7
 
-  # The real app in a real browser, checked against native soundcalc.
   e2e:
+    needs: check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,10 +51,43 @@ jobs:
           python-version: '3.12'
       - run: pip install tomli-w
       - run: pnpm install --frozen-lockfile
+      # The native side of the test reads the pinned soundcalc zip.
+      - run: pnpm prepare-engine
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: dist/
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+        env:
+          E2E_PREBUILT: '1'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-traces
           path: test-results/
+
+  deploy:
+    needs: [check, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # Never run two deploys at once; let a running one finish.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: dist/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/
+      - id: deployment
+        uses: actions/deploy-pages@v4

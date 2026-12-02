@@ -1,5 +1,7 @@
 # soundcalc Studio
 
+**Live:** https://aryaethn.github.io/soundcalc-studio/
+
 A browser workbench for the Ethereum Foundation's [soundcalc](https://github.com/ethereum/soundcalc): pick a zkVM, edit its proof-system parameters, and see its security and proof size update.
 
 It runs the real, unmodified soundcalc Python code in your browser through [Pyodide](https://pyodide.org), so every number is soundcalc's own. There is no server: the site is static files, and nothing you edit leaves your machine.
@@ -17,7 +19,7 @@ It runs the real, unmodified soundcalc Python code in your browser through [Pyod
 
 - The build pins one soundcalc commit ([`soundcalc.pin.json`](soundcalc.pin.json)) and ships that code unchanged.
 - The app talks to soundcalc only through its TOML format and public loader; edits are applied to the preset's TOML.
-- CI compares every preset and a set of edits against native CPython soundcalc, round by round ([`tests/parity`](tests/parity)), and runs browser tests that check what the page displays against the same native results ([`tests/e2e`](tests/e2e)).
+- CI compares every preset and a set of edits against native CPython soundcalc, round by round ([`tests/parity`](tests/parity)), and runs browser tests that check what the page displays against the same native results ([`tests/e2e`](tests/e2e)). The site deploys only when both pass, and the deployed files are the ones that were tested.
 
 ## Develop
 
