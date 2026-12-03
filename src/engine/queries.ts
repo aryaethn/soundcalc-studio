@@ -3,7 +3,7 @@
 // several components asking for the same key share one request.
 
 import { useSyncExternalStore } from 'react'
-import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 import { buildScenarioToml, type Overrides } from '@/state/scenario'
 import { engine, sizeEngine } from './client'
 import type { WorstCaseCircuit, ZkvmResult } from './protocol'
@@ -25,13 +25,35 @@ export function usePresets() {
   })
 }
 
-/** The preset's original TOML text (cached forever: presets never change). */
-export function usePresetToml(presetId: string, { enabled = true }: { enabled?: boolean } = {}) {
-  return useQuery({
+// Query definitions (key + function), shared by the single-scenario hooks
+// below and by pages that load several at once with useQueries. The same
+// key means the same cache entry, wherever it's asked from.
+
+export const presetTomlQuery = (presetId: string) =>
+  queryOptions({
     queryKey: ['presetToml', presetId],
     queryFn: () => engine.request({ type: 'presetToml', presetId }),
-    enabled,
   })
+
+/** Needs the preset's TOML text; pass `enabled: false` until it's there. */
+export const zkvmQuery = (presetId: string, overrides: Overrides, presetToml: string | undefined) =>
+  queryOptions({
+    queryKey: ['zkvm', presetId, overrides],
+    queryFn: () => engine.request({ type: 'computeToml', toml: buildScenarioToml(presetToml!, overrides) }),
+    enabled: presetToml !== undefined,
+  })
+
+export const worstCaseQuery = (presetId: string, overrides: Overrides, presetToml: string | undefined) =>
+  queryOptions({
+    queryKey: ['worstCase', presetId, overrides],
+    queryFn: ({ signal }) =>
+      sizeEngine.request({ type: 'worstCase', toml: buildScenarioToml(presetToml!, overrides) }, { signal }),
+    enabled: presetToml !== undefined,
+  })
+
+/** The preset's original TOML text (cached forever: presets never change). */
+export function usePresetToml(presetId: string, { enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({ ...presetTomlQuery(presetId), enabled })
 }
 
 /**
@@ -44,12 +66,10 @@ export function useZkvmResult(presetId: string, overrides: Overrides) {
   const presetToml = usePresetToml(presetId)
 
   return useQuery({
-    // Every input the result depends on. TanStack Query compares keys by
-    // content, so an equal overrides object hits the cache.
-    queryKey: ['zkvm', presetId, overrides],
-    queryFn: () => engine.request({ type: 'computeToml', toml: buildScenarioToml(presetToml.data!, overrides) }),
-    // A dependent query: wait until the preset's TOML has arrived.
-    enabled: presetToml.data !== undefined,
+    // The key holds every input the result depends on. TanStack Query
+    // compares keys by content, so an equal overrides object hits the
+    // cache. A dependent query: it waits until the preset's TOML arrives.
+    ...zkvmQuery(presetId, overrides, presetToml.data),
     // While an edit recomputes, keep showing the previous result for the
     // same preset instead of flashing "Computing…". Never carry results
     // over to a different preset.
@@ -121,10 +141,7 @@ function lastAccepted<T>(queryClient: QueryClient, keyPrefix: unknown[]): T | un
 export function useWorstCase(presetId: string, overrides: Overrides) {
   const presetToml = usePresetToml(presetId)
   return useQuery({
-    queryKey: ['worstCase', presetId, overrides],
-    queryFn: ({ signal }) =>
-      sizeEngine.request({ type: 'worstCase', toml: buildScenarioToml(presetToml.data!, overrides) }, { signal }),
-    enabled: presetToml.data !== undefined,
+    ...worstCaseQuery(presetId, overrides, presetToml.data),
     placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === presetId ? previous : undefined),
   })
 }

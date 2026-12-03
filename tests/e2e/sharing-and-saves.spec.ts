@@ -99,7 +99,7 @@ test('autosave: edits survive a reload', async ({ page }) => {
 test('backup: download, lose everything, restore from the file', async ({ page }, testInfo) => {
   await open(page)
   await editZiskMain(page, mainEdit)
-  await page.getByRole('button', { name: 'Saves' }).click()
+  await page.getByRole('button', { name: 'Backup', exact: true }).click()
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Download backup' }).click(),
@@ -115,7 +115,7 @@ test('backup: download, lose everything, restore from the file', async ({ page }
   await open(page)
   await expectVerdict(verdict(page), ok('preset:zisk').result, ok('preset:zisk').worstCase)
 
-  await page.getByRole('button', { name: 'Saves' }).click()
+  await page.getByRole('button', { name: 'Backup', exact: true }).click()
   await page.getByLabel('Backup file to restore').setInputFiles(file)
   await expect(page.getByText('Restored from backup.json.')).toBeVisible()
   const edited = ok('edit:zisk-queries-grinding')
@@ -124,7 +124,7 @@ test('backup: download, lose everything, restore from the file', async ({ page }
 
 test('a file that isn’t a backup is refused', async ({ page }) => {
   await open(page)
-  await page.getByRole('button', { name: 'Saves' }).click()
+  await page.getByRole('button', { name: 'Backup', exact: true }).click()
   await page.getByLabel('Backup file to restore').setInputFiles({
     name: 'notes.json',
     mimeType: 'application/json',

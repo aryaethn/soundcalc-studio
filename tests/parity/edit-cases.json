@@ -1,5 +1,7 @@
 {
   "zisk-queries-grinding": ["zisk", { "Main": { "num_queries": 180, "grinding_query_phase": 20 } }],
+  "zisk-queries-only": ["zisk", { "Main": { "num_queries": 180 } }],
+  "zisk-grinding-only": ["zisk", { "Main": { "grinding_query_phase": 20 } }],
   "zisk-rate": ["zisk", { "Rom": { "rho": 0.25 }, "Final_Compressed": { "num_queries": 60 } }],
   "openvm2-swirl": ["openvm2", { "app": { "log_blowup": 2, "whir_mu_pow_bits": 18 } }],
   "dummy-whir": ["dummy_whir", { "riscv": { "log_inv_rate": 3, "grinding_batching_phase": 16 } }],

@@ -1,4 +1,4 @@
-// "Saves": explains autosave and offers backup download / restore.
+// "Backup": explains autosave and offers backup download / restore.
 //
 // Code splitting, as in ShareButton: the button, the hidden file input and
 // the restore logic are in the main bundle; the popover's contents load on
@@ -10,6 +10,7 @@ import { HardDrive } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { useTheme } from '@/app/theme'
+import { useScenarios } from '@/scenarios/store'
 import { useReplaceWorking } from '@/state/useReplaceWorking'
 import { applyRestoredSettings, downloadBackup, makeBackup, readBackup } from './backup'
 
@@ -30,10 +31,24 @@ export function SavesMenu() {
       setMessage({ ok: false, text: restored.error })
       return
     }
-    const { presetId, overrides, selectedCircuit } = restored.value
-    replace({ presetId, overrides, selectedCircuit }, () => {
+    const { presetId, overrides, selectedCircuit, openScenarioId, scenarios, skipped } = restored.value
+
+    // Saved scenarios first: merging never loses anything (a scenario you
+    // also have keeps whichever copy was saved more recently), so it needs
+    // no confirmation, even if you then keep your current draft.
+    const { added, updated } = useScenarios.getState().merge(scenarios)
+    const parts = [
+      added || updated ? `${added} scenario${added === 1 ? '' : 's'} added, ${updated} updated` : '',
+      skipped.length ? `skipped ${skipped.join('; ')}` : '',
+    ].filter(Boolean)
+    const details = parts.length ? ` (${parts.join('; ')})` : ''
+    if (parts.length) setMessage({ ok: skipped.length === 0, text: `Scenarios from ${file.name}${details}.` })
+
+    // Link the draft only if its scenario is actually here now.
+    const linked = useScenarios.getState().scenarios.some((sc) => sc.id === openScenarioId) ? openScenarioId : null
+    replace({ presetId, overrides, selectedCircuit, openScenarioId: linked }, () => {
       applyRestoredSettings(restored.value)
-      setMessage({ ok: true, text: `Restored from ${file.name}.` })
+      setMessage({ ok: skipped.length === 0, text: `Restored from ${file.name}${details}.` })
     })
   }
 
@@ -52,7 +67,7 @@ export function SavesMenu() {
           onFocus={() => void loadPanel()}
         >
           <HardDrive aria-hidden />
-          Saves
+          Backup
         </PopoverTrigger>
         {open && (
           <Suspense fallback={null}>

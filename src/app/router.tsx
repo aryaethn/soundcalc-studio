@@ -1,5 +1,5 @@
 // Every route in the app, in one place (code-based routing).
-// Compare, Sweep and Learn join here later in v1.
+// Sweep and Learn join here later in v1.
 
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent } from '@tanstack/react-router'
 import { OverviewPage } from '@/overview/OverviewPage'
@@ -38,7 +38,26 @@ const shareRoute = createRoute({
   pendingComponent: loading,
 })
 
-const routeTree = rootRoute.addChildren([overviewRoute, workbenchRoute, shareRoute])
+// The saved scenarios library.
+const scenariosRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/scenarios',
+  component: lazyRouteComponent(() => import('@/scenarios/ScenariosPage'), 'ScenariosPage'),
+  pendingComponent: loading,
+})
+
+// Two to four scenarios side by side. The columns are in the search params
+// (?c=...), checked here: the router hands the page a typed object.
+const compareRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/compare',
+  validateSearch: (search: Record<string, unknown>): { c?: string } =>
+    typeof search.c === 'string' ? { c: search.c } : {},
+  component: lazyRouteComponent(() => import('@/scenarios/ComparePage'), 'ComparePage'),
+  pendingComponent: loading,
+})
+
+const routeTree = rootRoute.addChildren([overviewRoute, workbenchRoute, scenariosRoute, compareRoute, shareRoute])
 
 export const router = createRouter({
   routeTree,

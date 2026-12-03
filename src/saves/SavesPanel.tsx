@@ -17,8 +17,8 @@ export function SavesPanel({
     <PopoverContent align="end" className="w-96">
       <PopoverTitle>Autosaved in this browser</PopoverTitle>
       <PopoverDescription>
-        Your zkVM, edits and view settings are saved here as you work. Clearing this site’s data, a private window, or
-        (in Safari) 7 days without a visit erases them. Download a backup to keep a copy.
+        Your workbench, saved scenarios and view settings are kept here as you work. Clearing this site’s data, a
+        private window, or (in Safari) 7 days without a visit erases them. Download a backup to keep a copy.
       </PopoverDescription>
       <div className="flex gap-2">
         <Button size="sm" onClick={onDownload}>

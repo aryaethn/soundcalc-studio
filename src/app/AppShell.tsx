@@ -27,6 +27,18 @@ export function AppShell() {
           >
             Workbench
           </Link>
+          <Link
+            to="/scenarios"
+            className="text-muted-foreground hover:text-foreground data-[status=active]:text-foreground"
+          >
+            Scenarios
+          </Link>
+          <Link
+            to="/compare"
+            className="text-muted-foreground hover:text-foreground data-[status=active]:text-foreground"
+          >
+            Compare
+          </Link>
         </nav>
         <div className="ml-auto">
           <ThemeSwitch />

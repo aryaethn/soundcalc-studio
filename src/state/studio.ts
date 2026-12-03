@@ -14,6 +14,11 @@ type StudioState = {
   /** Edits on top of the preset: only the fields the user changed. */
   overrides: Overrides
   selectedCircuit: string | null
+  /**
+   * The saved scenario this draft was opened from (or last saved as), or
+   * null for an unsaved draft. "Save" writes back to it.
+   */
+  openScenarioId: string | null
   circuitListView: CircuitListView
   roundTableView: RoundTableView
   selectPreset: (presetId: string) => void
@@ -21,8 +26,15 @@ type StudioState = {
   setParam: (circuit: string, key: string, value: ParamValue) => void
   resetParam: (circuit: string, key: string) => void
   resetCircuit: (circuit: string) => void
-  /** Replace the working scenario (open a shared copy, restore a backup). */
-  loadScenario: (scenario: { presetId: string; overrides: Overrides; selectedCircuit: string | null }) => void
+  /** Replace the working scenario (open a saved one or a shared copy, restore a backup). */
+  loadScenario: (scenario: {
+    presetId: string
+    overrides: Overrides
+    selectedCircuit: string | null
+    openScenarioId?: string | null
+  }) => void
+  /** Link the draft to a saved scenario (after "Save as new"). */
+  setOpenScenario: (id: string | null) => void
   setCircuitListView: (view: CircuitListView) => void
   setRoundTableView: (view: RoundTableView) => void
 }
@@ -39,12 +51,13 @@ export const useStudio = create<StudioState>()(
       presetId: 'zisk',
       overrides: {},
       selectedCircuit: null,
+      openScenarioId: null,
       circuitListView: 'compact',
       roundTableView: 'numbers',
 
       // A different zkVM has different circuits, so selection and edits are
-      // cleared. (Saving edits as a scenario first comes in v1.)
-      selectPreset: (presetId) => set({ presetId, overrides: {}, selectedCircuit: null }),
+      // cleared, and the draft is a new, unsaved one.
+      selectPreset: (presetId) => set({ presetId, overrides: {}, selectedCircuit: null, openScenarioId: null }),
       selectCircuit: (selectedCircuit) => set({ selectedCircuit }),
 
       // State is never mutated in place: each update builds new objects, so
@@ -67,7 +80,9 @@ export const useStudio = create<StudioState>()(
           return { overrides }
         }),
 
-      loadScenario: ({ presetId, overrides, selectedCircuit }) => set({ presetId, overrides, selectedCircuit }),
+      loadScenario: ({ presetId, overrides, selectedCircuit, openScenarioId = null }) =>
+        set({ presetId, overrides, selectedCircuit, openScenarioId }),
+      setOpenScenario: (openScenarioId) => set({ openScenarioId }),
 
       setCircuitListView: (circuitListView) => set({ circuitListView }),
       setRoundTableView: (roundTableView) => set({ roundTableView }),
@@ -84,6 +99,7 @@ export const useStudio = create<StudioState>()(
         presetId: s.presetId,
         overrides: s.overrides,
         selectedCircuit: s.selectedCircuit,
+        openScenarioId: s.openScenarioId,
         circuitListView: s.circuitListView,
         roundTableView: s.roundTableView,
       }),

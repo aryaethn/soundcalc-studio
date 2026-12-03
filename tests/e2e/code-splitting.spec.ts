@@ -9,7 +9,11 @@ import { editZiskMain, open } from './helpers.ts'
 
 const DEFERRED = [
   /WorkbenchPage-/,
+  /ScenariosPage-/,
+  /ComparePage-/,
   /SharePage-/,
+  /SaveAsPanel-/,
+  /ConfirmDialogContent-/,
   /popover-content-/,
   /tooltip-content-/,
   /SharePanel-/,
@@ -40,9 +44,9 @@ test('popover code loads on intent; the dialog only when needed', async ({ page 
   await open(page)
 
   // Hovering is enough to start loading the panel (it's ready by the click).
-  await page.getByRole('button', { name: 'Saves' }).hover()
+  await page.getByRole('button', { name: 'Backup', exact: true }).hover()
   await expect.poll(() => loadedMatching(loaded, /popover-content-/)).toBe(true)
-  await page.getByRole('button', { name: 'Saves' }).click()
+  await page.getByRole('button', { name: 'Backup', exact: true }).click()
   await expect(page.getByText('Autosaved in this browser')).toBeVisible()
   await page.keyboard.press('Escape')
   expect(loadedMatching(loaded, /ReplaceDialog-/)).toBe(false)

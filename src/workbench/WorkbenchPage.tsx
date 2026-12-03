@@ -1,7 +1,8 @@
 // The workbench: the user's working scenario, editable. A toolbar (preset
-// picker, saves, share) above the three scenario panes.
+// picker, scenario save controls, backup, share) above the three panes.
 
 import { SavesMenu } from '@/saves/SavesMenu'
+import { ScenarioBar } from '@/scenarios/ScenarioBar'
 import { ShareButton } from '@/share/ShareButton'
 import { WorkingScenarioProvider } from '@/state/ScenarioProviders'
 import { PresetPicker } from './PresetPicker'
@@ -13,7 +14,8 @@ export function WorkbenchPage() {
       <div className="flex flex-col lg:h-full">
         <div className="flex items-center gap-4 border-b border-border px-4 py-2">
           <PresetPicker />
-          <div className="ml-auto flex gap-2">
+          <ScenarioBar />
+          <div className="ml-auto flex shrink-0 gap-2">
             <SavesMenu />
             <ShareButton />
           </div>

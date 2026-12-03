@@ -15,11 +15,14 @@ import {
 export function ReplaceDialog({
   source,
   editCount,
+  scenarioName,
   onReplace,
   onCancel,
 }: {
   source: string
   editCount: number
+  /** The saved scenario the draft belongs to, if any. */
+  scenarioName: string | null
   onReplace: () => void
   onCancel: () => void
 }) {
@@ -31,8 +34,9 @@ export function ReplaceDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Replace your current edits?</AlertDialogTitle>
           <AlertDialogDescription>
-            Your workbench has {editCount} edited parameter{editCount === 1 ? '' : 's'}. Opening {source} replaces them.
-            Download a backup first if you want to keep them.
+            {scenarioName
+              ? `“${scenarioName}” has ${editCount} unsaved change${editCount === 1 ? '' : 's'}. Opening ${source} replaces them. Save first if you want to keep them.`
+              : `Your workbench has ${editCount} unsaved edited parameter${editCount === 1 ? '' : 's'}. Opening ${source} replaces them. Save them as a scenario first if you want to keep them.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

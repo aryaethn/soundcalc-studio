@@ -14,6 +14,8 @@ It runs the real, unmodified soundcalc Python code in your browser through [Pyod
 - **Verdict** for each zkVM: soundcalc's security bits, regime and weakest circuit, plus the final proof's expected and worst-case size.
 - **Circuits** in pipeline order, with each one's credited bits and status against the 128-bit target.
 - **Per-round table** for the selected circuit: every round's bits under UDR and JBR side by side, limiting rounds marked, slack against the target as numbers or a dot strip.
+- **Saved scenarios** in your browser: save the workbench as a named scenario, keep editing (unsaved changes are marked), open, rename, duplicate and delete them, and back them up to a file.
+- **Compare** two to four scenarios side by side (saved ones, the workbench draft, or unedited zkVMs): security, sizes, changed parameters and per-circuit bits as deltas against a reference column, plus "what changed the result": each edit applied alone, so you can see which one moved the total.
 - **Parameter form**: edit any FRI-STARK parameter; results recompute through soundcalc's own TOML loader. Combinations soundcalc rejects show its error.
 
 ## How the numbers stay correct
