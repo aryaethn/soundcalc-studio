@@ -13,7 +13,18 @@ export function AppShell() {
       <header className="flex items-center gap-6 border-b border-border px-4 py-2">
         <span className="font-semibold">soundcalc Studio</span>
         <nav aria-label="Main" className="flex gap-4 text-sm">
-          <Link to="/" className="text-muted-foreground hover:text-foreground data-[status=active]:text-foreground">
+          {/* exact: "/" would otherwise count as active on every page. */}
+          <Link
+            to="/"
+            activeOptions={{ exact: true }}
+            className="text-muted-foreground hover:text-foreground data-[status=active]:text-foreground"
+          >
+            Overview
+          </Link>
+          <Link
+            to="/workbench"
+            className="text-muted-foreground hover:text-foreground data-[status=active]:text-foreground"
+          >
             Workbench
           </Link>
         </nav>

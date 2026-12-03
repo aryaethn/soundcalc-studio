@@ -3,15 +3,20 @@
 //   public/pyodide/   Pyodide runtime, copied from node_modules (self-hosted)
 //   public/engine/    soundcalc.zip (soundcalc's .py and .toml files at the
 //                     pinned commit) and soundcalc.json (where it came from)
+//   src/generated/overview.json
+//                     the Overview's snapshot: soundcalc's summary of every
+//                     preset, computed here once so the page can show it
+//                     before the in-browser engine has started
 //
-// Runs before `pnpm dev` and `pnpm build`. Both folders are generated, so
-// they are git-ignored. The soundcalc download is skipped when the pinned
-// commit is already there.
+// Runs before `pnpm dev` and `pnpm build`. All three are generated, so they
+// are git-ignored. Each step is skipped when its inputs haven't changed.
 
+import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { unzipSync, zipSync } from 'fflate'
+import { loadPyodide } from 'pyodide'
 
 type Pin = { repo: string; commit: string; date: string }
 
@@ -19,7 +24,8 @@ const root = path.resolve(import.meta.dirname, '..')
 const pin: Pin = JSON.parse(await readFile(path.join(root, 'soundcalc.pin.json'), 'utf8'))
 
 await copyPyodide()
-await fetchSoundcalc()
+const soundcalcZip = await fetchSoundcalc()
+await buildOverviewSnapshot(soundcalcZip)
 
 async function copyPyodide() {
   // pyodide.mjs (the loader) is bundled with the worker by Vite; these are
@@ -32,15 +38,17 @@ async function copyPyodide() {
   console.log(`engine: copied Pyodide runtime to public/pyodide/`)
 }
 
-async function fetchSoundcalc() {
+/** Returns the path of soundcalc.zip. */
+async function fetchSoundcalc(): Promise<string> {
   const outDir = path.join(root, 'public/engine')
   const metaPath = path.join(outDir, 'soundcalc.json')
+  const zipPath = path.join(outDir, 'soundcalc.zip')
 
   if (existsSync(metaPath)) {
     const current: Pin = JSON.parse(await readFile(metaPath, 'utf8'))
     if (current.repo === pin.repo && current.commit === pin.commit) {
       console.log(`engine: soundcalc ${pin.commit.slice(0, 7)} already prepared`)
-      return
+      return zipPath
     }
   }
 
@@ -62,9 +70,47 @@ async function fetchSoundcalc() {
   const zip = zipSync(files, { level: 9, mtime: new Date('2000-01-01T00:00:00Z') })
 
   await mkdir(outDir, { recursive: true })
-  await writeFile(path.join(outDir, 'soundcalc.zip'), zip)
+  await writeFile(zipPath, zip)
   await writeFile(metaPath, JSON.stringify({ repo: pin.repo, commit: pin.commit, date: pin.date }, null, 2) + '\n')
   console.log(
     `engine: soundcalc ${pin.commit.slice(0, 7)}: ${Object.keys(files).length} files, ${(zip.length / 1024).toFixed(0)} KiB zipped`,
+  )
+  return zipPath
+}
+
+/**
+ * Runs the bridge's overview() in Pyodide under Node: the same runtime, the
+ * same zip and the same bridge.py as the browser, so the snapshot holds
+ * exactly the numbers the live engine would compute (the parity test also
+ * checks it against native soundcalc). Pyodide rather than system Python,
+ * so building the site needs nothing but Node.
+ */
+async function buildOverviewSnapshot(zipPath: string) {
+  const bridgePath = path.join(root, 'src/engine/bridge.py')
+  const outPath = path.join(root, 'src/generated/overview.json')
+  const bridge = await readFile(bridgePath, 'utf8')
+  // Rebuild only when soundcalc or the bridge changed.
+  const inputs = createHash('sha256').update(pin.repo).update(pin.commit).update(bridge).digest('hex').slice(0, 16)
+
+  if (existsSync(outPath)) {
+    const current = JSON.parse(await readFile(outPath, 'utf8'))
+    if (current.inputs === inputs) {
+      console.log('engine: overview snapshot up to date')
+      return
+    }
+  }
+
+  const started = performance.now()
+  const pyodide = await loadPyodide()
+  // A plain Uint8Array: Pyodide rejects Node's Buffer subclass.
+  pyodide.unpackArchive(new Uint8Array(await readFile(zipPath)), 'zip')
+  pyodide.runPython(bridge)
+  const { summaryRule, zkvms } = JSON.parse(pyodide.globals.get('overview')())
+
+  const source = { repo: pin.repo, commit: pin.commit, date: pin.date }
+  await mkdir(path.dirname(outPath), { recursive: true })
+  await writeFile(outPath, JSON.stringify({ inputs, source, summaryRule, zkvms }, null, 2) + '\n')
+  console.log(
+    `engine: overview snapshot of ${zkvms.length} presets in ${((performance.now() - started) / 1000).toFixed(1)} s`,
   )
 }

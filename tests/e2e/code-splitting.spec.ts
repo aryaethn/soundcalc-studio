@@ -7,7 +7,15 @@
 import { expect, type Page, test } from '@playwright/test'
 import { editZiskMain, open } from './helpers.ts'
 
-const DEFERRED = [/popover-content-/, /SharePanel-/, /SavesPanel-/, /ReplaceDialog-/, /SharePage-/]
+const DEFERRED = [
+  /WorkbenchPage-/,
+  /SharePage-/,
+  /popover-content-/,
+  /tooltip-content-/,
+  /SharePanel-/,
+  /SavesPanel-/,
+  /ReplaceDialog-/,
+]
 
 function recordScripts(page: Page): string[] {
   const loaded: string[] = []
@@ -22,7 +30,8 @@ const loadedMatching = (loaded: string[], pattern: RegExp) => loaded.some((path)
 test('deferred code is not loaded by the first screen', async ({ page }) => {
   test.skip(!!process.env.E2E_DEV, 'file names differ in the dev server')
   const loaded = recordScripts(page)
-  await open(page)
+  // The first screen is the overview.
+  await open(page, './')
   for (const pattern of DEFERRED) expect(loadedMatching(loaded, pattern), `${pattern} loaded at startup`).toBe(false)
 })
 

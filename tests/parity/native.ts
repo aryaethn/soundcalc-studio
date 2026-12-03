@@ -23,6 +23,27 @@ export type NativeResult = {
 }
 export type NativeWorstCase = { name: string; worstProofSizeKib: number | null }
 
+/** The bridge's overview(): soundcalc's summary row for every preset. */
+export type NativeOverview = {
+  summaryRule: { minSecurityBits: number; maxExpectedProofSizeKib: number; excluded: string[] }
+  zkvms: ({ id: string; name: string; problem: string } | NativeOverviewRow)[]
+}
+export type NativeOverviewRow = {
+  id: string
+  name: string
+  version: string | null
+  problem: null
+  securityBits: number
+  regime: string
+  expectedProofSizeKib: number | null
+  worstProofSizeKib: number | null
+  proofSystem: string
+  field: string
+  circuitCount: number
+  inSoundcalcSummary: boolean
+}
+export type NativeRun = { cases: Record<string, Outcome>; overview: NativeOverview }
+
 export const root = path.resolve(import.meta.dirname, '../..')
 export const zipPath = path.join(root, 'public/engine/soundcalc.zip')
 export const bridgePath = path.join(root, 'src/engine/bridge.py')
@@ -33,10 +54,11 @@ export function readEditCases(): EditCases {
 }
 
 /**
- * Keys: "preset:<id>" for every preset, "edit:<name>" for every edit case.
+ * `cases` keys: "preset:<id>" for every preset, "edit:<name>" for every edit
+ * case. `overview`: the summary rows the Overview's snapshot must equal.
  * Needs Python 3.11+ with tomli-w; PARITY_PYTHON picks the interpreter.
  */
-export function runNative(): Record<string, Outcome> {
+export function runNative(): NativeRun {
   const extracted = mkdtempSync(path.join(tmpdir(), 'soundcalc-native-'))
   try {
     for (const [name, data] of Object.entries(unzipSync(new Uint8Array(readFileSync(zipPath))))) {

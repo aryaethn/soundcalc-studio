@@ -7,7 +7,7 @@ the app ships. Edits are applied with Python's own TOML tools (tomllib to
 read, tomli_w to write), independently of the app's TypeScript TOML code,
 so the comparison also checks that code.
 
-Prints one JSON object to stdout.
+Prints one JSON object to stdout: {"cases": {...}, "overview": {...}}.
 """
 
 import json
@@ -49,4 +49,4 @@ for name, (preset_id, overrides) in json.loads(Path(cases_path).read_text()).ite
         next(c for c in config["circuits"] if c["name"] == circuit_name).update(fields)
     out[f"edit:{name}"] = run(tomli_w.dumps(config))
 
-print(json.dumps(out))
+print(json.dumps({"cases": out, "overview": json.loads(bridge["overview"]())}))

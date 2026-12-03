@@ -110,8 +110,8 @@ test('a deep link inside the site loads the app', async ({ page }) => {
   // On GitHub Pages this path is served by 404.html (a copy of index.html).
   await page.goto('./no-such-page')
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
-  await page.getByRole('link', { name: 'Back to the workbench' }).click()
-  await expect(page.getByRole('combobox', { name: 'zkVM' })).toBeVisible()
+  await page.getByRole('link', { name: 'Back to the overview' }).click()
+  await expect(page.getByRole('heading', { name: 'zkVM overview' })).toBeVisible()
   await expect(page).toHaveURL(/\/soundcalc-studio\/$/)
 })
 

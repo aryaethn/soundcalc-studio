@@ -1,8 +1,8 @@
 // Every route in the app, in one place (code-based routing).
-// Overview, Compare, Sweep and Learn join here later in v1.
+// Compare, Sweep and Learn join here later in v1.
 
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent } from '@tanstack/react-router'
-import { WorkbenchPage } from '@/workbench/WorkbenchPage'
+import { OverviewPage } from '@/overview/OverviewPage'
 import { AppShell } from './AppShell'
 import { NotFound } from './NotFound'
 
@@ -11,25 +11,34 @@ const rootRoute = createRootRoute({
   notFoundComponent: NotFound,
 })
 
-const workbenchRoute = createRoute({
+// The home page, in the main bundle: it's the first screen.
+const overviewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  component: WorkbenchPage,
+  component: OverviewPage,
+})
+
+// Code splitting: every route except the first screen is lazy. Its page
+// lives in a separate file that loads when the route is first visited.
+const loading = () => <p className="p-4 text-sm text-muted-foreground">Loading…</p>
+
+const workbenchRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/workbench',
+  component: lazyRouteComponent(() => import('@/workbench/WorkbenchPage'), 'WorkbenchPage'),
+  pendingComponent: loading,
 })
 
 // A shared scenario, read-only. The scenario itself is in the URL fragment
 // (#v=1&preset=…), which the router passes through untouched.
-//
-// Code splitting: every route except the first screen is lazy. Its page
-// lives in a separate file that loads when the route is first visited.
 const shareRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/share',
   component: lazyRouteComponent(() => import('@/share/SharePage'), 'SharePage'),
-  pendingComponent: () => <p className="p-4 text-sm text-muted-foreground">Loading…</p>,
+  pendingComponent: loading,
 })
 
-const routeTree = rootRoute.addChildren([workbenchRoute, shareRoute])
+const routeTree = rootRoute.addChildren([overviewRoute, workbenchRoute, shareRoute])
 
 export const router = createRouter({
   routeTree,

@@ -99,7 +99,9 @@ function ShareBanner({
         size="sm"
         className="ml-auto"
         onClick={() =>
-          replace({ presetId: shared.presetId, overrides, selectedCircuit: circuit }, () => navigate({ to: '/' }))
+          replace({ presetId: shared.presetId, overrides, selectedCircuit: circuit }, () =>
+            navigate({ to: '/workbench' }),
+          )
         }
       >
         Open a copy
@@ -116,7 +118,7 @@ function ShareProblem({ message }: { message: string }) {
       <p role="alert" className="mt-2 text-sm text-muted-foreground">
         {message}
       </p>
-      <Link to="/" className="mt-4 inline-block text-sm underline underline-offset-4">
+      <Link to="/workbench" className="mt-4 inline-block text-sm underline underline-offset-4">
         Go to the workbench
       </Link>
     </div>

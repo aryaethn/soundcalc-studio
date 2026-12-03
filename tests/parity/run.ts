@@ -8,16 +8,19 @@
 //     app's own TypeScript TOML builder (src/state/scenario.ts).
 // Every preset and every case in edit-cases.json is compared: security
 // levels per round, verdict, expected and worst-case sizes, and errors.
+// Also the Overview's build-time snapshot (src/generated/overview.json):
+// its rows must equal native soundcalc's summary.
 //
 // Needs Python 3.11+ with tomli-w (`pip install tomli-w`). Set
 // PARITY_PYTHON to use a specific interpreter.
 
 import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { loadPyodide } from 'pyodide'
 import { buildScenarioToml } from '../../src/state/scenario.ts'
-import { bridgePath, type Outcome, readEditCases, runNative, zipPath } from './native.ts'
+import { bridgePath, type Outcome, readEditCases, root, runNative, zipPath } from './native.ts'
 
-const native = runNative()
+const { cases: native, overview: nativeOverview } = runNative()
 
 // ---- Studio side: Pyodide, as in the worker ----
 const pyodide = await loadPyodide()
@@ -58,12 +61,32 @@ for (const key of Object.keys(native)) {
     `${same ? 'ok  ' : 'FAIL'} ${key}: ${same ? what : `\n  native: ${a.slice(0, 300)}\n  studio: ${b?.slice(0, 300)}`}`,
   )
 }
+{
+  const snapshot = JSON.parse(readFileSync(path.join(root, 'src/generated/overview.json'), 'utf8'))
+  const a = JSON.stringify(nativeOverview)
+  const b = JSON.stringify({ summaryRule: snapshot.summaryRule, zkvms: snapshot.zkvms })
+  if (a === b) {
+    console.log(`ok   overview snapshot: identical (${nativeOverview.zkvms.length} presets)`)
+  } else {
+    failures++
+    // Print only what differs: the rule, or the rows that don't match.
+    const rows = (o: { zkvms: { id: string }[] }) => new Map(o.zkvms.map((z) => [z.id, JSON.stringify(z)]))
+    const [n, s] = [rows(nativeOverview), rows(snapshot)]
+    const diffs = [...new Set([...n.keys(), ...s.keys()])].filter((id) => n.get(id) !== s.get(id))
+    if (JSON.stringify(nativeOverview.summaryRule) !== JSON.stringify(snapshot.summaryRule))
+      diffs.unshift('summaryRule')
+    console.log(`FAIL overview snapshot (stale? delete src/generated/ and run pnpm prepare-engine):`)
+    for (const id of diffs) console.log(`  ${id}\n    native:   ${n.get(id)}\n    snapshot: ${s.get(id)}`)
+  }
+}
 const missing = Object.keys(studio).filter((k) => !(k in native))
 if (missing.length) {
   failures += missing.length
   console.log(`FAIL only computed by the studio: ${missing.join(', ')}`)
 }
 console.log(
-  failures === 0 ? `\nParity: all ${Object.keys(native).length} cases identical.` : `\nParity: ${failures} FAILED.`,
+  failures === 0
+    ? `\nParity: all ${Object.keys(native).length} cases and the overview snapshot identical.`
+    : `\nParity: ${failures} FAILED.`,
 )
 process.exit(failures === 0 ? 0 : 1)

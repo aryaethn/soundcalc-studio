@@ -16,7 +16,14 @@ from soundcalc.zkvms.zkvm import zkVM
 # Private in soundcalc (leading underscore), so a refactor may rename it.
 # We still call it rather than copy its logic: the verdict must be exactly
 # the one soundcalc's own reports show. The parity check catches a rename.
-from soundcalc.report_md import _best_security_across_circuits
+from soundcalc.report_md import (
+    _SUMMARY_EXCLUDE,
+    _SUMMARY_MAX_EXPECTED_PROOF_SIZE_KIB,
+    _SUMMARY_MIN_SECURITY_BITS,
+    _best_security_across_circuits,
+    _collect_zkvm_summary,
+    _is_shown_in_summary,
+)
 
 ZKVMS_DIR = Path(soundcalc.__file__).parent / "zkvms"
 
@@ -50,6 +57,44 @@ def list_presets() -> str:
             }
         )
     return json.dumps(presets)
+
+
+def overview() -> str:
+    """Every preset as one row of soundcalc's summary table (summary.md).
+
+    Run at build time to make the Overview's snapshot. The rows come from
+    soundcalc's own summary code (private, like the verdict above), and
+    `inSoundcalcSummary` is soundcalc's own filter, so the Overview always
+    matches soundcalc's summary.md. Presets that fail to load are listed
+    with the error instead.
+    """
+    zkvms = []
+    for preset in json.loads(list_presets()):
+        entry = {"id": preset["id"], "name": preset["name"], "version": preset["version"]}
+        if preset["problem"] is not None:
+            zkvms.append({**entry, "problem": preset["problem"]})
+            continue
+        s = _collect_zkvm_summary(zkVM.load_from_toml(_preset_path(preset["id"])))
+        zkvms.append(
+            {
+                **entry,
+                "problem": None,
+                "securityBits": s.security_bits,
+                "regime": s.security_regime,
+                "expectedProofSizeKib": s.final_expected_proof_size_kib,
+                "worstProofSizeKib": s.final_proof_size_kib,
+                "proofSystem": s.proof_system,
+                "field": s.field,
+                "circuitCount": s.num_circuits,
+                "inSoundcalcSummary": _is_shown_in_summary(s),
+            }
+        )
+    summary_rule = {
+        "minSecurityBits": _SUMMARY_MIN_SECURITY_BITS,
+        "maxExpectedProofSizeKib": _SUMMARY_MAX_EXPECTED_PROOF_SIZE_KIB,
+        "excluded": sorted(_SUMMARY_EXCLUDE),
+    }
+    return json.dumps({"summaryRule": summary_rule, "zkvms": zkvms}, allow_nan=False)
 
 
 def preset_toml(preset_id: str) -> str:

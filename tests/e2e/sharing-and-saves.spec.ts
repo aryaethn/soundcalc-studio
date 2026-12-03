@@ -44,7 +44,7 @@ test('a share link opens read-only elsewhere, and "Open a copy" makes it editabl
 
   // Nothing to lose in the recipient's workbench, so no confirmation.
   await recipient.getByRole('button', { name: 'Open a copy' }).click()
-  await expect(recipient).toHaveURL(/\/soundcalc-studio\/$/)
+  await expect(recipient).toHaveURL(/\/workbench$/)
   await expectVerdict(verdict(recipient), edited.result, edited.worstCase)
   await expect(parameters(recipient).getByRole('textbox', { name: 'FRI queries' })).toHaveValue(
     String(mainEdit.num_queries),
@@ -63,7 +63,7 @@ test('"Open a copy" asks before replacing existing edits', async ({ page }) => {
   await expect(page).toHaveURL(/\/share#/)
   await page.getByRole('button', { name: 'Open a copy' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Replace' }).click()
-  await expect(page).toHaveURL(/\/soundcalc-studio\/$/)
+  await expect(page).toHaveURL(/\/workbench$/)
 })
 
 test('broken or hand-edited links explain what is wrong', async ({ page }) => {

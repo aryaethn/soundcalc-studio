@@ -2,14 +2,27 @@
 // name (as a screen reader would find them), and native expectations.
 
 import { expect, type Locator, type Page } from '@playwright/test'
-import { type NativeResult, type NativeWorstCase, type Outcome, runNative } from '../parity/native.ts'
+import {
+  type NativeOverview,
+  type NativeResult,
+  type NativeRun,
+  type NativeWorstCase,
+  type Outcome,
+  runNative,
+} from '../parity/native.ts'
 
-let nativeCache: Record<string, Outcome> | undefined
+let nativeCache: NativeRun | undefined
 
 /** Native soundcalc results for every preset and edit case (computed once per file). */
 export function native(): Record<string, Outcome> {
   nativeCache ??= runNative()
-  return nativeCache
+  return nativeCache.cases
+}
+
+/** Native soundcalc's summary row for every preset. */
+export function nativeOverview(): NativeOverview {
+  nativeCache ??= runNative()
+  return nativeCache.overview
 }
 
 export function ok(key: string): { result: NativeResult; worstCase: NativeWorstCase[] } {
@@ -23,7 +36,8 @@ export const verdict = (page: Page) => page.getByRole('group', { name: 'zkVM ver
 export const circuits = (page: Page) => page.getByRole('region', { name: 'Circuits' })
 export const parameters = (page: Page) => page.getByRole('region', { name: 'Parameters' })
 
-export async function open(page: Page, path = './') {
+/** Opens a page (the workbench by default) and waits for the engine. */
+export async function open(page: Page, path = './workbench') {
   await page.goto(path)
   await expect(page.locator('footer').getByRole('status')).toContainText('Engine: ready', { timeout: 60_000 })
 }
