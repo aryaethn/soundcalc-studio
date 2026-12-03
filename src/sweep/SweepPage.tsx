@@ -60,7 +60,7 @@ export function SweepPage() {
   const circuits: CircuitChoice[] = ((config.circuits ?? []) as TomlTable[]).map((section) => ({
     name: String(section.name),
     family: String(section.protocol_family),
-    fields: sweepFields(section, overrides),
+    fields: sweepFields(config, String(section.name), overrides),
   }))
 
   // The URL's settings, if they still fit the draft's zkVM.
@@ -88,8 +88,7 @@ export function SweepPage() {
       <Page>
         {base}
         <p className="text-sm">
-          None of {presetName}’s circuits can be swept yet: sweeps need the parameter form, which so far covers the
-          FRI-STARK family. Its other protocol families get forms next.
+          None of {presetName}’s circuits can be swept: this Studio doesn’t know their protocol family yet.
         </p>
       </Page>
     )

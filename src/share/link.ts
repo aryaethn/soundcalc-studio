@@ -7,13 +7,17 @@
 //   preset  the preset id the scenario starts from
 //   sc      the soundcalc commit (first 12 characters) it was made with
 //   c       optional view hint: the circuit to open
-//   set.<circuit>.<parameter>=<value>   one per override; arrays as "32,16,8"
+//   set.<circuit>.<parameter>=<value>   one per override; arrays as "32,16,8",
+//           lists of lists as JSON ("[[16,14],[12,10]]"). <circuit> can be
+//           a zkVM-wide table ("@zkevm", "@swirl") and <parameter> a lookup's
+//           field ("lookups/keccak/rows_L"): see src/state/edits.ts. The
+//           decoder splits at the last dot, and neither holds a dot.
 //
 // The fragment (after #) never leaves the browser: GitHub's servers don't
 // see the scenario. URLSearchParams handles the escaping of any character.
 
 import type { TomlTable } from 'smol-toml'
-import { buildFormModel, type FieldSpec, parseFieldNumber } from '@/workbench/params'
+import { type FieldSpec, fieldsFor, parseFieldNumber } from '@/workbench/params'
 import type { Overrides, ParamValue } from '@/state/scenario'
 
 export const SHARE_VERSION = '1'
@@ -51,7 +55,8 @@ export function encodeShareFragment(scenario: {
 }
 
 export function formatParam(value: ParamValue): string {
-  return Array.isArray(value) ? value.join(',') : String(value)
+  if (Array.isArray(value)) return value.some(Array.isArray) ? JSON.stringify(value) : value.join(',')
+  return String(value)
 }
 
 /** Parse a fragment (with or without the leading #). Checks structure only. */
@@ -95,18 +100,22 @@ export function coerceOverrides(
   raw: Record<string, Record<string, string>>,
   presetConfig: TomlTable,
 ): Result<Overrides> {
-  const circuits = (presetConfig.circuits ?? []) as TomlTable[]
   const overrides: Overrides = {}
-  for (const [circuitName, fields] of Object.entries(raw)) {
-    const section = circuits.find((c) => c.name === circuitName)
-    if (!section) return { ok: false, error: `This zkVM has no circuit named “${circuitName}”.` }
-    const model = buildFormModel(section)
+  for (const [section, fields] of Object.entries(raw)) {
+    const available = fieldsFor(presetConfig, section)
+    if (!available)
+      return {
+        ok: false,
+        error: section.startsWith('@')
+          ? `This zkVM has no [${section.slice(1)}] table to edit.`
+          : `This zkVM has no circuit named “${section}”.`,
+      }
     for (const [key, text] of Object.entries(fields)) {
-      const field = model.fields.find((f) => f.key === key)
-      if (!field) return { ok: false, error: `“${key}” is not an editable parameter of ${circuitName}.` }
+      const field = available.find((f) => f.key === key)
+      if (!field) return { ok: false, error: `“${key}” is not an editable parameter of ${section}.` }
       const value = coerceValue(text, field.spec, field.original)
-      if (!value.ok) return { ok: false, error: `${circuitName} · ${key}: ${value.error}` }
-      ;(overrides[circuitName] ??= {})[key] = value.value
+      if (!value.ok) return { ok: false, error: `${section} · ${key}: ${value.error}` }
+      ;(overrides[section] ??= {})[key] = value.value
     }
   }
   return { ok: true, value: overrides }
@@ -117,14 +126,33 @@ function coerceValue(text: string, spec: FieldSpec, original: ParamValue | undef
     case 'bool':
       if (text === 'true' || text === 'false') return { ok: true, value: text === 'true' }
       return { ok: false, error: 'must be true or false' }
+    case 'select':
+      return spec.options.some((o) => o.value === text)
+        ? { ok: true, value: text }
+        : { ok: false, error: `must be one of ${spec.options.map((o) => o.value).join(', ')}` }
     case 'intList':
     case 'pow2List': {
       const items = text.split(',').map((item) => parseFieldNumber(item, { ...spec, kind: 'intList', min: 0 }))
       const bad = items.find((item) => typeof item === 'string')
       return bad === undefined ? { ok: true, value: items as number[] } : { ok: false, error: String(bad) }
     }
+    case 'intMatrix': {
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(text)
+      } catch {
+        return { ok: false, error: 'must be a list of lists, like [[16,14],[12,10]]' }
+      }
+      const ok =
+        Array.isArray(parsed) &&
+        parsed.every((row) => Array.isArray(row) && row.every((n) => Number.isInteger(n) && n >= spec.min))
+      return ok
+        ? { ok: true, value: parsed as number[][] }
+        : { ok: false, error: 'must be a list of lists of whole numbers' }
+    }
     case 'int':
     case 'float':
+    case 'log2':
     case 'blowup':
     case 'pow2': {
       const n = parseFieldNumber(text, spec)

@@ -3,7 +3,7 @@
 
 import { useStudio } from '@/state/studio'
 import { countEdits, editedParams, sameOverrides } from '@/state/overrides'
-import { sameValue } from '@/workbench/params'
+import { sameValue } from '@/state/values'
 import { type SavedScenario, useScenarios } from './store'
 
 export type OpenScenario = {

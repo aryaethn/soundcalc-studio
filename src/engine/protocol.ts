@@ -50,7 +50,7 @@ export type WorstCaseCircuit = {
 }
 
 /** One sweep point's values: parameter key → value, for the swept circuit. */
-export type SweepValues = Record<string, number>
+export type SweepValues = Record<string, number | number[]>
 
 export type SweepPointResult =
   | {

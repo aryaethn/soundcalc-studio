@@ -31,3 +31,6 @@ src/generated/
 # Playwright
 test-results/
 playwright-report/
+
+# Python bytecode (tests/parity imports contract.py)
+__pycache__/

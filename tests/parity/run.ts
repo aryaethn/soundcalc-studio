@@ -11,7 +11,9 @@
 // Also the Overview's build-time snapshot (src/generated/overview.json):
 // its rows must equal native soundcalc's summary. And sweeps: every point
 // in sweep-cases.json, computed the app's way (only the swept circuit
-// rebuilt, see bridge.py) must equal a full native computation.
+// rebuilt, see bridge.py) must equal a full native computation. And the
+// forms' contract: the keys described in src/workbench/families.ts must be
+// exactly the keys soundcalc's loader reads (found by contract.py).
 //
 // Needs Python 3.11+ with tomli-w (`pip install tomli-w`). Set
 // PARITY_PYTHON to use a specific interpreter.
@@ -20,9 +22,10 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { loadPyodide } from 'pyodide'
 import { buildScenarioToml, sweepPointBuilder } from '../../src/state/scenario.ts'
+import { FAMILIES, FIELDS, LOOKUP_FIELDS, TABLES } from '../../src/workbench/families.ts'
 import { bridgePath, type Outcome, readEditCases, readSweepCases, root, runNative, zipPath } from './native.ts'
 
-const { cases: native, overview: nativeOverview, sweeps: nativeSweeps } = runNative()
+const { cases: native, overview: nativeOverview, sweeps: nativeSweeps, contract } = runNative()
 
 // ---- Studio side: Pyodide, as in the worker ----
 const pyodide = await loadPyodide()
@@ -102,6 +105,37 @@ for (const key of Object.keys(native)) {
     for (const id of diffs) console.log(`  ${id}\n    native:   ${n.get(id)}\n    snapshot: ${s.get(id)}`)
   }
 }
+// ---- Contract: the forms describe exactly what soundcalc reads ----
+function compareKeys(what: string, read: string[], described: string[]) {
+  const missing = read.filter((k) => !described.includes(k))
+  const extra = described.filter((k) => !read.includes(k))
+  if (missing.length || extra.length) failures++
+  console.log(
+    missing.length || extra.length
+      ? `FAIL contract ${what}:` +
+          (missing.length ? `\n  read by soundcalc, missing from the form: ${missing.join(', ')}` : '') +
+          (extra.length ? `\n  in the form, not read by soundcalc: ${extra.join(', ')}` : '')
+      : `ok   contract ${what}: ${read.length} keys`,
+  )
+}
+const keysOf = (list: { required: string[]; optional: string[] }) =>
+  [...list.required, ...list.optional].filter((k) => k !== 'name')
+for (const [family, keys] of Object.entries(contract.families)) {
+  compareKeys(family, keysOf(keys), Object.keys(FAMILIES[family]?.fields ?? {}))
+}
+for (const family of Object.keys(FAMILIES)) {
+  if (!(family in contract.families)) compareKeys(family, [], Object.keys(FAMILIES[family].fields))
+}
+for (const [table, keys] of Object.entries(contract.zkvmTables)) {
+  compareKeys(`[${table}]`, keys, Object.keys(TABLES[table]?.fields ?? {}))
+}
+compareKeys('lookups', keysOf(contract.lookups), Object.keys(LOOKUP_FIELDS))
+compareKeys(
+  'field names',
+  contract.fields,
+  FIELDS.map((f) => f.value),
+)
+
 const missing = Object.keys(studio).filter((k) => !(k in native))
 if (missing.length) {
   failures += missing.length

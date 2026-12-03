@@ -25,6 +25,12 @@ type StudioState = {
   selectCircuit: (name: string) => void
   setParam: (circuit: string, key: string, value: ParamValue) => void
   resetParam: (circuit: string, key: string) => void
+  /**
+   * Several keys of one section at once (a round added to every per-round
+   * list): one update, so nothing ever sees the lists half changed.
+   * undefined removes that key's edit.
+   */
+  setParams: (circuit: string, values: Record<string, ParamValue | undefined>) => void
   resetCircuit: (circuit: string) => void
   /** Replace the working scenario (open a saved one or a shared copy, restore a backup). */
   loadScenario: (scenario: {
@@ -72,6 +78,17 @@ export const useStudio = create<StudioState>()(
           const { [key]: _removed, ...rest } = s.overrides[circuit] ?? {}
           const overrides = { ...s.overrides, [circuit]: rest }
           if (Object.keys(rest).length === 0) delete overrides[circuit]
+          return { overrides }
+        }),
+      setParams: (circuit, values) =>
+        set((s) => {
+          const fields = { ...s.overrides[circuit] }
+          for (const [key, value] of Object.entries(values)) {
+            if (value === undefined) delete fields[key]
+            else fields[key] = value
+          }
+          const overrides = { ...s.overrides, [circuit]: fields }
+          if (Object.keys(fields).length === 0) delete overrides[circuit]
           return { overrides }
         }),
       resetCircuit: (circuit) =>

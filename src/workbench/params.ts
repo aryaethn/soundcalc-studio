@@ -1,183 +1,157 @@
-// What the parameter form knows about each field (the "hybrid" form):
-// fields are inferred from the circuit's TOML values, then enriched with
-// metadata for keys we know. Help texts follow soundcalc's own comments
-// (soundcalc/pcs/fri.py, soundcalc/circuits/deep_ali.py).
+// The parameter form's model: which fields a circuit (or a zkVM-wide
+// table) has, built from the preset's TOML plus the metadata in
+// families.ts. Keys soundcalc doesn't read are listed separately,
+// read-only: editing them would change nothing.
 
 import type { TomlTable, TomlValue } from 'smol-toml'
+import { isZkvmTable, lookupKey, TABLE_PREFIX } from '@/state/edits'
+import { FAMILIES, type FieldSpec, LOOKUP_FIELDS, type RoundsSpec, STRUCTURAL, TABLES } from './families'
 
-export type FieldSpec = { label: string; help?: string } & (
-  | { kind: 'int'; min: number; slider?: { min: number; max: number }; default?: number }
-  | { kind: 'float'; min: number; max: number }
-  | { kind: 'blowup' } // rho, picked as 1/blowup
-  | { kind: 'pow2'; minExp: number; maxExp: number }
-  | { kind: 'bool'; default?: boolean }
-  | { kind: 'intList'; min: number }
-  | { kind: 'pow2List'; minExp: number; maxExp: number }
-  | { kind: 'readonly' }
-)
-
-type FamilySpec = {
-  fields: Record<string, FieldSpec>
-  /** Keys present in presets that this family's soundcalc builder never reads. */
-  ignored: string[]
-}
-
-const grinding = (label: string, help: string): FieldSpec => ({
-  kind: 'int',
-  label,
-  help,
-  min: 0,
-  slider: { min: 0, max: 40 },
-  default: 0,
-})
-
-// Keys soundcalc's FRI-STARK builder reads (zkvm.py, _build_fri_circuit_from_section).
-const FRI_STARK: FamilySpec = {
-  fields: {
-    trace_length: {
-      kind: 'pow2',
-      label: 'Trace length',
-      help: 'Domain size before low-degree extension.',
-      minExp: 10,
-      maxExp: 28,
-    },
-    rho: { kind: 'blowup', label: 'Blowup (rate ρ)', help: 'The code rate ρ = 1 / blowup.' },
-    num_queries: {
-      kind: 'int',
-      label: 'FRI queries',
-      help: 'Number of FRI queries.',
-      min: 1,
-      slider: { min: 1, max: 300 },
-    },
-    fri_folding_factors: {
-      kind: 'pow2List',
-      label: 'Folding factors',
-      help: 'One factor per FRI round.',
-      minExp: 1,
-      maxExp: 6,
-    },
-    fri_early_stop_degree: {
-      kind: 'pow2',
-      label: 'Early-stop degree',
-      help: 'FRI stops folding at this degree; it sets the number of folding rounds.',
-      minExp: 0,
-      maxExp: 12,
-    },
-    grinding_query_phase: grinding('Grinding: query phase', 'Proof-of-work bits during the FRI query phase.'),
-    grinding_commit_phase: grinding('Grinding: commit phase', 'Proof-of-work bits at every folding round.'),
-    grinding_batching_phase: grinding('Grinding: batching', 'Proof-of-work bits for the batching step.'),
-    grinding_deep: grinding('Grinding: DEEP', 'Proof-of-work bits during DEEP.'),
-    batch_size: {
-      kind: 'int',
-      label: 'Batch size',
-      help: 'Number of functions in the batched FRI (can exceed the column count).',
-      min: 1,
-    },
-    power_batching: {
-      kind: 'bool',
-      label: 'Power batching',
-      help: 'On: coefficients are powers γⁱ of one challenge. Off: affine batching with independent challenges.',
-    },
-    gap_to_radius: {
-      kind: 'float',
-      label: 'Gap to radius',
-      help: 'Pins the bound gap instead of letting soundcalc choose it.',
-      min: 0,
-      max: 1,
-    },
-    num_constraints: { kind: 'int', label: 'Constraints', help: 'Number of AIR constraints.', min: 1 },
-    air_max_degree: { kind: 'int', label: 'Max constraint degree', help: 'Highest AIR constraint degree.', min: 1 },
-    opening_points: {
-      kind: 'int',
-      label: 'Opening points',
-      help: 'Most entries of one column referenced in a single constraint (soundcalc’s max_combo).',
-      min: 1,
-    },
-    num_evals: {
-      kind: 'int',
-      label: 'Out-of-domain evaluations',
-      help: 'Extension-field elements sent in the proof.',
-      min: 0,
-      default: 0,
-    },
-    initial_tree_widths: {
-      kind: 'intList',
-      label: 'Initial tree widths',
-      help: 'Base-field columns in each Merkle tree committed before FRI.',
-      min: 0,
-    },
-  },
-  ignored: ['group', 'num_columns', 'num_columns_fixed', 'num_columns_witness', 'max_combo', 'proof_size'],
-}
-
-const FAMILIES: Record<string, FamilySpec> = { FRI_STARK }
-
-/** Keys that identify the circuit rather than parameterize it. */
-const STRUCTURAL = new Set(['name', 'protocol_family', 'lookups'])
+export type { FieldSpec } from './families'
 
 export type FormField = {
+  /** The key in the section; lookups use "lookups/<name>/<field>" (see edits.ts). */
   key: string
   spec: FieldSpec
-  /** The preset's value, or the documented default for an optional key. */
+  /** The preset's value; the documented default for an absent optional key; undefined if it inherits. */
   original: TomlValue | undefined
-  /** True when we have no metadata and inferred the control from the value. */
+  /** True when we have no metadata and inferred the control from the value (shown read-only). */
   inferred: boolean
 }
 
 export type FormModel = {
   family: string
   hasMetadata: boolean
+  /** Single fields, in the file's order, then documented optional ones. */
   fields: FormField[]
-  ignored: { key: string; value: TomlValue }[]
-  lookupCount: number
+  rounds: { spec: RoundsSpec; fields: FormField[] } | null
+  lookups: { name: string; fields: FormField[] }[]
+  /** zkVM-wide tables shown with this circuit, e.g. "@zkevm" and "@swirl". */
+  tables: { section: string; title: string; fields: FormField[] }[]
+  /** In the file, but soundcalc doesn't read them. */
+  unread: { key: string; value: TomlValue }[]
 }
 
-export function buildFormModel(section: TomlTable): FormModel {
+const circuitsOf = (config: TomlTable) => (config.circuits ?? []) as TomlTable[]
+
+/** Fields of one table: the keys present, then optional keys with a default or an inherited value. */
+function tableFields(table: TomlTable, specs: Record<string, FieldSpec>, prefix = ''): FormField[] {
+  const fields: FormField[] = []
+  for (const [key, spec] of Object.entries(specs)) {
+    if (key in table) fields.push({ key: prefix + key, spec, original: table[key], inferred: false })
+  }
+  // Keep the file's order for present keys (Object.entries above follows the spec's).
+  fields.sort(
+    (a, b) =>
+      Object.keys(table).indexOf(a.key.slice(prefix.length)) - Object.keys(table).indexOf(b.key.slice(prefix.length)),
+  )
+  for (const [key, spec] of Object.entries(specs)) {
+    if (key in table) continue
+    const fallback = 'default' in spec && spec.default !== undefined
+    // Absent keys worth showing: a default, an inherited value, an optional
+    // choice, or a field that matters only under a condition (shown empty).
+    if (fallback || spec.inherits || spec.showIf || (spec.kind === 'select' && spec.optional))
+      fields.push({
+        key: prefix + key,
+        spec,
+        original: fallback ? (spec as { default: TomlValue }).default : undefined,
+        inferred: false,
+      })
+  }
+  return fields
+}
+
+/** The form for one circuit, with the zkVM-wide tables it reads. */
+export function buildFormModel(config: TomlTable, circuitName: string): FormModel | null {
+  const section = circuitsOf(config).find((c) => c.name === circuitName)
+  if (!section) return null
   const family = String(section.protocol_family ?? 'unknown')
   const familySpec = FAMILIES[family]
-  const fields: FormField[] = []
-  const ignored: FormModel['ignored'] = []
+  const unread: FormModel['unread'] = []
 
-  // 1. Keys in the TOML, in the file's order.
+  if (!familySpec) {
+    // A family soundcalc added after this Studio was built: show what's
+    // there, read-only (the contract test fails before this ships).
+    const fields = Object.entries(section)
+      .filter(([key]) => !STRUCTURAL.has(key))
+      .map(([key, value]) => ({
+        key,
+        spec: { kind: 'readonly', label: key } as FieldSpec,
+        original: value,
+        inferred: true,
+      }))
+    return { family, hasMetadata: false, fields, rounds: null, lookups: [], tables: [], unread }
+  }
+
   for (const [key, value] of Object.entries(section)) {
-    if (STRUCTURAL.has(key)) continue
-    if (familySpec?.ignored.includes(key)) {
-      ignored.push({ key, value })
-      continue
-    }
-    const known = familySpec?.fields[key]
-    fields.push({ key, spec: known ?? inferSpec(key, value), original: value, inferred: !known })
+    if (!STRUCTURAL.has(key) && !(key in familySpec.fields)) unread.push({ key, value })
   }
-
-  // 2. Optional keys soundcalc reads with a default, not written in this TOML.
-  if (familySpec) {
-    for (const [key, spec] of Object.entries(familySpec.fields)) {
-      if (key in section || !('default' in spec) || spec.default === undefined) continue
-      fields.push({ key, spec, original: spec.default, inferred: false })
+  const all = tableFields(section, familySpec.fields)
+  const roundKeys = new Set(
+    familySpec.rounds
+      ? [
+          familySpec.rounds.count,
+          ...familySpec.rounds.each,
+          ...familySpec.rounds.between,
+          familySpec.rounds.perStep?.key,
+        ]
+      : [],
+  )
+  const lookups = ((section.lookups ?? []) as TomlTable[]).map((lookup) => {
+    const name = String(lookup.name)
+    for (const [key, value] of Object.entries(lookup)) {
+      if (key !== 'name' && !(key in LOOKUP_FIELDS)) unread.push({ key: lookupKey(name, key), value })
     }
-  }
+    return { name, fields: tableFields(lookup, LOOKUP_FIELDS, lookupKey(name, '')) }
+  })
+  const tables = ['zkevm', ...(familySpec.tables ?? [])].flatMap((name) => {
+    const table = config[name]
+    if (typeof table !== 'object' || table === null || Array.isArray(table)) return []
+    return [
+      {
+        section: TABLE_PREFIX + name,
+        title: TABLES[name].title,
+        fields: tableFields(table as TomlTable, TABLES[name].fields),
+      },
+    ]
+  })
 
-  const lookups = section.lookups
   return {
     family,
-    hasMetadata: familySpec !== undefined,
-    fields,
-    ignored,
-    lookupCount: Array.isArray(lookups) ? lookups.length : 0,
+    hasMetadata: true,
+    fields: all.filter((f) => !roundKeys.has(f.key)),
+    rounds: familySpec.rounds ? { spec: familySpec.rounds, fields: all.filter((f) => roundKeys.has(f.key)) } : null,
+    lookups,
+    tables,
+    unread,
   }
 }
 
-/** A control for a key we have no metadata for, chosen from its value's type. */
-function inferSpec(key: string, value: TomlValue): FieldSpec {
-  const label = key
-  if (typeof value === 'boolean') return { kind: 'bool', label }
-  if (typeof value === 'number')
-    return Number.isInteger(value)
-      ? { kind: 'int', label, min: 0 }
-      : { kind: 'float', label, min: -Infinity, max: Infinity }
-  if (Array.isArray(value) && value.every((v) => typeof v === 'number' && Number.isInteger(v)))
-    return { kind: 'intList', label, min: 0 }
-  return { kind: 'readonly', label }
+/**
+ * Every editable field of a section ("Main" or "@swirl"): its own, its
+ * rounds' lists and its lookups' fields. null if the section doesn't exist.
+ * Used to validate links and backups, to label edits, and to offer sweeps.
+ */
+export function fieldsFor(config: TomlTable, section: string): FormField[] | null {
+  if (isZkvmTable(section)) {
+    const name = section.slice(TABLE_PREFIX.length)
+    const table = config[name]
+    if (!TABLES[name] || typeof table !== 'object' || table === null || Array.isArray(table)) return null
+    return tableFields(table as TomlTable, TABLES[name].fields)
+  }
+  const model = buildFormModel(config, section)
+  if (!model) return null
+  return [...model.fields, ...(model.rounds?.fields ?? []), ...model.lookups.flatMap((l) => l.fields)].filter(
+    (f) => !f.inferred,
+  )
+}
+
+/** A field's label with where it lives: "Main · FRI queries", "Main · keccak · Grinding", "Whole zkVM · Field". */
+export function fieldLabel(config: TomlTable | undefined, section: string, key: string): string {
+  const field = config ? fieldsFor(config, section)?.find((f) => f.key === key) : undefined
+  const where = isZkvmTable(section) ? (TABLES[section.slice(1)]?.title ?? section) : section
+  const lookup = key.startsWith('lookups/') ? key.split('/')[1] : null
+  return [where, lookup, field?.spec.label ?? key].filter(Boolean).join(' · ')
 }
 
 // ---- Light checks (19d): type and range only. soundcalc judges combinations. ----
@@ -188,9 +162,13 @@ export function parseFieldNumber(text: string, spec: FieldSpec): number | string
   if (trimmed === '') return 'Enter a number.'
   const n = Number(trimmed)
   if (!Number.isFinite(n)) return 'Not a number.'
-  if (spec.kind === 'int' || spec.kind === 'intList') {
+  if (spec.kind === 'int' || spec.kind === 'intList' || spec.kind === 'intMatrix') {
     if (!Number.isInteger(n)) return 'Must be a whole number.'
     if (n < spec.min) return `Must be at least ${spec.min}.`
+  }
+  if (spec.kind === 'log2') {
+    if (!Number.isInteger(n)) return 'Must be a whole number.'
+    if (n < spec.min || n > spec.max) return `Must be between ${spec.min} and ${spec.max}.`
   }
   if (spec.kind === 'float') {
     if (n < spec.min || n > spec.max) return `Must be between ${spec.min} and ${spec.max}.`
@@ -198,16 +176,15 @@ export function parseFieldNumber(text: string, spec: FieldSpec): number | string
   return n
 }
 
-/** Equality for TOML values, including arrays (used to drop no-op overrides). */
-export function sameValue(a: TomlValue | undefined, b: TomlValue | undefined): boolean {
-  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => sameValue(v, b[i]))
-  return a === b
-}
+export { sameValue } from '@/state/values'
 
 /** A value as text for read-only display and "Preset: …" hints. */
 export function formatValue(value: TomlValue | undefined, spec?: FieldSpec): string {
   if (value === undefined) return '–'
   if (spec?.kind === 'blowup' && typeof value === 'number') return `blowup ${Math.round(1 / value)} (ρ = ${value})`
+  if (spec?.kind === 'log2' && typeof value === 'number')
+    return `${value} (2^${value} = ${(2 ** value).toLocaleString('en-US')})`
+  if (spec?.kind === 'select') return spec.options.find((o) => o.value === value)?.label ?? String(value)
   if (Array.isArray(value)) return `[${value.map((v) => formatValue(v)).join(', ')}]`
   if (typeof value === 'object' && !(typeof value === 'bigint')) return JSON.stringify(value)
   return String(value)

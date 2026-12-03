@@ -7,19 +7,28 @@
 import type { TomlTable } from 'smol-toml'
 import type { SweepPointResult, SweepValues } from '@/engine/protocol'
 import type { Overrides } from '@/state/scenario'
-import { buildFormModel, type FieldSpec } from '@/workbench/params'
+import { applyOverrides, parseLookupKey, readEdit } from '@/state/edits'
+import { FAMILIES } from '@/workbench/families'
+import { type FieldSpec, fieldsFor } from '@/workbench/params'
 import { creditedSecurity } from '@/workbench/security'
 
 export const MAX_POINTS = 2500
 
-type NumericSpec = Extract<FieldSpec, { kind: 'int' | 'float' | 'blowup' | 'pow2' }>
+type NumericSpec = Extract<FieldSpec, { kind: 'int' | 'float' | 'blowup' | 'pow2' | 'log2' }>
+const NUMERIC = ['int', 'float', 'blowup', 'pow2', 'log2']
 
 export type SweepField = {
+  /** The axis key: "num_queries", a list entry "num_queries[1]", or a lookup's "lookups/keccak/rows_L". */
   key: string
   label: string
   spec: NumericSpec
   /** The draft's current value, in display units (a blowup factor for rho). */
   current: number
+  /** The override key a point writes. */
+  param: string
+  /** For a list entry: its index, and the list it belongs to (the draft's values). */
+  index?: number
+  base?: number[]
 }
 
 /** A range in display units. `step` is ignored for doubling kinds. */
@@ -29,26 +38,55 @@ export type SweepSettings = { circuit: string; x: Axis; y: Axis | null; worstCas
 
 export const doubles = (spec: NumericSpec) => spec.kind === 'blowup' || spec.kind === 'pow2'
 
-/** Display value → the value soundcalc reads. */
-export const toParam = (spec: NumericSpec, value: number) => (spec.kind === 'blowup' ? 1 / value : value)
 const fromParam = (spec: NumericSpec, value: number) => (spec.kind === 'blowup' ? Math.round(1 / value) : value)
 
 export function formatAxisValue(field: SweepField, value: number): string {
   return field.spec.kind === 'blowup' ? `${value}×` : String(value)
 }
 
-/** The numeric parameters, with metadata, of one circuit (only families with a form). */
-export function sweepFields(section: TomlTable, overrides: Overrides): SweepField[] {
-  const model = buildFormModel(section)
-  if (!model.hasMetadata) return []
-  const edits = overrides[String(section.name)] ?? {}
-  return model.fields.flatMap((field) => {
+/**
+ * Everything numeric in one circuit that a sweep can vary: single fields,
+ * each entry of a per-round list, and the lookups' fields. Not the
+ * zkVM-wide tables: they change every circuit, and a sweep recomputes one.
+ */
+export function sweepFields(config: TomlTable, circuitName: string, overrides: Overrides): SweepField[] {
+  const section = ((config.circuits ?? []) as TomlTable[]).find((c) => c.name === circuitName)
+  const family = FAMILIES[String(section?.protocol_family)]
+  if (!section || !family) return []
+  const current = applyOverrides(config, overrides)
+  // A round count follows its lists (see RoundsTable): not swept on its own.
+  const derived = family.rounds?.count
+  return (fieldsFor(config, circuitName) ?? []).flatMap((field): SweepField[] => {
+    if (field.key === derived) return []
+    const value = readEdit(current, circuitName, field.key) ?? field.original
+    const lookup = parseLookupKey(field.key)?.lookup
+    const label = lookup ? `${lookup} · ${field.spec.label}` : field.spec.label
     const { spec } = field
-    if (field.inferred || !['int', 'float', 'blowup', 'pow2'].includes(spec.kind)) return []
-    const value = field.key in edits ? edits[field.key] : field.original
-    if (typeof value !== 'number') return []
-    const numeric = spec as NumericSpec
-    return [{ key: field.key, label: spec.label, spec: numeric, current: fromParam(numeric, value) }]
+    if (NUMERIC.includes(spec.kind) && typeof value === 'number') {
+      const numeric = spec as NumericSpec
+      return [{ key: field.key, label, spec: numeric, current: fromParam(numeric, value), param: field.key }]
+    }
+    if (
+      (spec.kind === 'intList' || spec.kind === 'pow2List') &&
+      Array.isArray(value) &&
+      value.every((v) => typeof v === 'number')
+    ) {
+      const list = value as number[]
+      const entry: NumericSpec =
+        spec.kind === 'intList'
+          ? { kind: 'int', label: spec.label, min: spec.min }
+          : { kind: 'pow2', label: spec.label, minExp: spec.minExp, maxExp: spec.maxExp }
+      return list.map((v, index) => ({
+        key: `${field.key}[${index}]`,
+        label: `${label}, round ${index + 1}`,
+        spec: entry,
+        current: v,
+        param: field.key,
+        index,
+        base: list,
+      }))
+    }
+    return []
   })
 }
 
@@ -62,6 +100,8 @@ export function defaultAxis(field: SweepField): Axis {
       return { key, from: Math.max(2 ** spec.minExp, c / 8), to: Math.min(2 ** spec.maxExp, c * 8), step: 1 }
     case 'float':
       return { key, from: spec.min, to: spec.max, step: +((spec.max - spec.min) / 10).toPrecision(2) }
+    case 'log2':
+      return { key, from: Math.max(spec.min, c - 2), to: Math.min(spec.max, c + 2), step: 1 }
     case 'int': {
       if (key.startsWith('grinding')) return { key, from: Math.max(spec.min, c - 10), to: c + 10, step: 1 }
       const from = Math.max(spec.min, Math.round(c / 2))
@@ -82,7 +122,8 @@ export function axisValues(field: SweepField, axis: Axis): number[] | string {
     for (let v = from; v <= to && values.length <= MAX_POINTS; v *= 2) values.push(v)
   } else {
     if (step <= 0) return 'The step must be positive.'
-    if (field.spec.kind === 'int' && ![from, to, step].every(Number.isInteger)) return 'Use whole numbers.'
+    if ((field.spec.kind === 'int' || field.spec.kind === 'log2') && ![from, to, step].every(Number.isInteger))
+      return 'Use whole numbers.'
     // Counted in steps, not by adding (0.1 + 0.2 ≠ 0.3 in floating point).
     const count = Math.floor((to - from) / step + 1e-9) + 1
     if (count > MAX_POINTS) return `More than ${MAX_POINTS} values.`
@@ -94,6 +135,19 @@ export function axisValues(field: SweepField, axis: Axis): number[] | string {
 
 export type Grid = { xs: number[]; ys: number[] | null; points: SweepValues[] }
 
+/** Write one axis's value into a point (a list entry changes only that entry). */
+function assign(point: SweepValues, field: SweepField, display: number) {
+  const value = field.spec.kind === 'blowup' ? 1 / display : display
+  if (field.index === undefined) {
+    point[field.param] = value
+    return
+  }
+  // Both axes can be entries of the same list: start from what's there.
+  const list = [...((point[field.param] as number[] | undefined) ?? field.base!)]
+  list[field.index] = value
+  point[field.param] = list
+}
+
 /** Every combination, x varying fastest: point i is (xs[i % nx], ys[floor(i / nx)]). */
 export function buildGrid(
   x: { field: SweepField; values: number[] },
@@ -102,8 +156,9 @@ export function buildGrid(
   const points: SweepValues[] = []
   for (const yv of y ? y.values : [null]) {
     for (const xv of x.values) {
-      const point: SweepValues = { [x.field.key]: toParam(x.field.spec, xv) }
-      if (y && yv !== null) point[y.field.key] = toParam(y.field.spec, yv)
+      const point: SweepValues = {}
+      assign(point, x.field, xv)
+      if (y && yv !== null) assign(point, y.field, yv)
       points.push(point)
     }
   }
@@ -120,7 +175,7 @@ function decodeAxis(text: string | undefined): Axis | null {
   if (parts.length !== 4) return null
   const [key, ...numbers] = parts
   const [from, to, step] = numbers.map(Number)
-  return /^\w+$/.test(key) && [from, to, step].every(Number.isFinite) ? { key, from, to, step } : null
+  return key && [from, to, step].every(Number.isFinite) ? { key, from, to, step } : null
 }
 
 export function encodeSettings(s: SweepSettings): SweepSearch {

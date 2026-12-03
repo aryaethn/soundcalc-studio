@@ -46,7 +46,20 @@ export type SweepCases = Record<
   string,
   [presetId: string, base: Overrides, circuit: string, points: Record<string, number>[]]
 >
-export type NativeRun = { cases: Record<string, Outcome>; overview: NativeOverview; sweeps: Record<string, unknown[]> }
+export type KeyList = { required: string[]; optional: string[] }
+/** tests/parity/contract.py: the keys soundcalc's loader reads. */
+export type Contract = {
+  families: Record<string, KeyList>
+  zkvmTables: Record<string, string[]>
+  lookups: KeyList
+  fields: string[]
+}
+export type NativeRun = {
+  cases: Record<string, Outcome>
+  overview: NativeOverview
+  sweeps: Record<string, unknown[]>
+  contract: Contract
+}
 
 export const root = path.resolve(import.meta.dirname, '../..')
 export const zipPath = path.join(root, 'public/engine/soundcalc.zip')

@@ -5,5 +5,51 @@
   "zisk-rate": ["zisk", { "Rom": { "rho": 0.25 }, "Final_Compressed": { "num_queries": 60 } }],
   "openvm2-swirl": ["openvm2", { "app": { "log_blowup": 2, "whir_mu_pow_bits": 18 } }],
   "dummy-whir": ["dummy_whir", { "riscv": { "log_inv_rate": 3, "grinding_batching_phase": 16 } }],
-  "sp1-jagged": ["sp1", { "core": { "num_queries": 100, "grinding_query_phase": 20 } }]
+  "sp1-jagged": ["sp1", { "core": { "num_queries": 100, "grinding_query_phase": 20 } }],
+  "stir-add-round": [
+    "dummy_stir",
+    {
+      "main": {
+        "num_iterations": 5,
+        "folding_factors": [4, 4, 4, 4, 4],
+        "num_queries": [55, 31, 22, 17, 14],
+        "grinding_bits_queries": [22, 22, 20, 19, 19],
+        "num_ood_samples": [1, 1, 1, 1],
+        "grinding_bits_ood": [0, 0, 0, 0]
+      }
+    }
+  ],
+  "stir-add-round-bigger-degree": [
+    "dummy_stir",
+    {
+      "main": {
+        "log_degree": 24,
+        "num_iterations": 5,
+        "folding_factors": [4, 4, 4, 4, 4],
+        "num_queries": [55, 31, 22, 17, 14],
+        "grinding_bits_queries": [22, 22, 20, 19, 19],
+        "num_ood_samples": [1, 1, 1, 1],
+        "grinding_bits_ood": [0, 0, 0, 0]
+      }
+    }
+  ],
+  "whir-folding-grinding": [
+    "dummy_whir",
+    {
+      "riscv": {
+        "grinding_bits_folding": [
+          [18, 14, 12, 10],
+          [14, 12, 10, 8],
+          [17, 15, 13, 11],
+          [19, 17, 15, 13],
+          [22, 20, 18, 16]
+        ]
+      }
+    }
+  ],
+  "zisk-final-stir-queries": ["zisk", { "Final_Compressed": { "num_queries": [45, 26, 22] } }],
+  "openvm2-swirl-table": ["openvm2", { "@swirl": { "logup_pow_bits": 20 } }],
+  "openvm2-list-regime": ["openvm2", { "app": { "explicit_regime": "list", "explicit_m": 3 } }],
+  "sp1-lookup-grinding": ["sp1", { "core": { "lookups/lookup/grinding_bits_lookup": 16 } }],
+  "openvm-goldilocks": ["openvm", { "@zkevm": { "field": "Goldilocks^3" } }]
 }

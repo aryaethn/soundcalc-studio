@@ -6,7 +6,7 @@ A browser workbench for the Ethereum Foundation's [soundcalc](https://github.com
 
 It runs the real, unmodified soundcalc Python code in your browser through [Pyodide](https://pyodide.org), so every number is soundcalc's own. There is no server: the site is static files, and nothing you edit leaves your machine.
 
-> **Status:** early MVP. FRI-STARK circuits have a full parameter form; other protocol families show their raw parameters.
+> **Status:** v1 in progress. Every protocol family soundcalc models (FRI-STARK, STIR, WHIR, Jagged, SWIRL) has a full parameter form.
 
 ## What it shows
 
@@ -17,6 +17,7 @@ It runs the real, unmodified soundcalc Python code in your browser through [Pyod
 - **Saved scenarios** in your browser: save the workbench as a named scenario, keep editing (unsaved changes are marked), open, rename, duplicate and delete them, and back them up to a file.
 - **Compare** two to four scenarios side by side (saved ones, the workbench draft, or unedited zkVMs): security, sizes, changed parameters and per-circuit bits as deltas against a reference column, plus "what changed the result": each edit applied alone, so you can see which one moved the total.
 - **Sweeps**: vary one or two parameters of a circuit over a range and see security and proof size as lines or a heatmap with the target contour, with the Pareto frontier and the smallest proof that reaches 128 (or 100) bits. Any point can be sent back to the workbench. Only the swept circuit is recomputed at each point; soundcalc's own verdict code combines it with the others, and the parity test checks sweep points against full native runs.
+- **Parameter forms for every family**, built from what soundcalc's loader actually reads (a contract test parses soundcalc's source and fails if a key is added or dropped): per-round tables for STIR/WHIR (rounds added or removed as a whole), lookups, zkVM-wide settings such as the field and SWIRL's `[swirl]` table, inherited values, and the keys a file contains but soundcalc ignores, shown read-only.
 - **Parameter form**: edit any FRI-STARK parameter; results recompute through soundcalc's own TOML loader. Combinations soundcalc rejects show its error.
 
 ## How the numbers stay correct

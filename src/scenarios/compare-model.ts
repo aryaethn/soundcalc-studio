@@ -4,7 +4,7 @@ import type { TomlTable } from 'smol-toml'
 import type { WorstCaseCircuit, ZkvmResult } from '@/engine/protocol'
 import type { ParamRef } from '@/state/overrides'
 import type { Overrides } from '@/state/scenario'
-import { buildFormModel } from '@/workbench/params'
+import { fieldLabel, fieldsFor } from '@/workbench/params'
 import type { ColumnRef } from './columns'
 
 /** A column, resolved to a zkVM and its edits. */
@@ -27,10 +27,9 @@ export type ColumnData = {
 export const formatNumber = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1))
 
 export function specOf(config: TomlTable | undefined, ref: ParamRef) {
-  const section = ((config?.circuits ?? []) as TomlTable[]).find((c) => c.name === ref.circuit)
-  return section ? buildFormModel(section).fields.find((f) => f.key === ref.key)?.spec : undefined
+  return config ? fieldsFor(config, ref.circuit)?.find((f) => f.key === ref.key)?.spec : undefined
 }
 
 export function paramLabel(config: TomlTable | undefined, ref: ParamRef): string {
-  return `${ref.circuit} · ${specOf(config, ref)?.label ?? ref.key}`
+  return fieldLabel(config, ref.circuit, ref.key)
 }

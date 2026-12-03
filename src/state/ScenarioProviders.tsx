@@ -13,6 +13,7 @@ export function WorkingScenarioProvider({ children }: { children: ReactNode }) {
   const selectCircuit = useStudio((s) => s.selectCircuit)
   const setParam = useStudio((s) => s.setParam)
   const resetParam = useStudio((s) => s.resetParam)
+  const setParams = useStudio((s) => s.setParams)
   const resetCircuit = useStudio((s) => s.resetCircuit)
 
   // Context compares its value by identity: a new object on every render
@@ -24,9 +25,9 @@ export function WorkingScenarioProvider({ children }: { children: ReactNode }) {
       overrides,
       selectedCircuit,
       selectCircuit,
-      edit: { setParam, resetParam, resetCircuit },
+      edit: { setParam, resetParam, setParams, resetCircuit },
     }),
-    [presetId, overrides, selectedCircuit, selectCircuit, setParam, resetParam, resetCircuit],
+    [presetId, overrides, selectedCircuit, selectCircuit, setParam, resetParam, setParams, resetCircuit],
   )
   return <ScenarioContext.Provider value={value}>{children}</ScenarioContext.Provider>
 }

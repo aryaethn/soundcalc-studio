@@ -36,5 +36,17 @@
     {},
     "generalized_circuit",
     [{ "num_queries": 50 }, { "num_queries": 87 }, { "num_queries": 124 }, { "num_queries": 161 }]
+  ],
+  "stir-round2-queries": [
+    "dummy_stir",
+    {},
+    "main",
+    [{ "num_queries": [55, 20, 22, 17] }, { "num_queries": [55, 40, 22, 17] }]
+  ],
+  "sp1-lookup-grinding": [
+    "sp1",
+    {},
+    "core",
+    [{ "lookups/lookup/grinding_bits_lookup": 0 }, { "lookups/lookup/grinding_bits_lookup": 20 }]
   ]
 }

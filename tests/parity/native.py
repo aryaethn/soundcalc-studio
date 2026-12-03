@@ -21,6 +21,9 @@ from pathlib import Path
 
 import tomli_w
 
+sys.path.insert(0, str(Path(__file__).parent))
+import contract  # noqa: E402  (tests/parity/contract.py)
+
 soundcalc_root, bridge_path, cases_path, sweeps_path = sys.argv[1:5]
 sys.path.insert(0, soundcalc_root)
 bridge = {}
@@ -43,26 +46,42 @@ def run(text: str) -> dict:
     return {"result": result, "worstCase": worst}
 
 
+def apply(config: dict, overrides: dict) -> None:
+    """Apply edits in place. Written independently of the app's TypeScript
+    (src/state/edits.ts), so the comparison also checks that code:
+      "@table" sections are zkVM-wide tables, "lookups/<name>/<field>" keys
+      a lookup's field, anything else a circuit's own key."""
+    for section, fields in overrides.items():
+        for key, value in fields.items():
+            if section.startswith("@"):
+                config[section[1:]][key] = value
+                continue
+            circuit = next(c for c in config["circuits"] if c["name"] == section)
+            if key.startswith("lookups/"):
+                lookup_name, field = key[len("lookups/"):].rsplit("/", 1)
+                next(lk for lk in circuit["lookups"] if lk["name"] == lookup_name)[field] = value
+            else:
+                circuit[key] = value
+
+
 out = {}
 for preset in json.loads(bridge["list_presets"]()):
     out[f"preset:{preset['id']}"] = run(bridge["preset_toml"](preset["id"]))
 
 for name, (preset_id, overrides) in json.loads(Path(cases_path).read_text()).items():
     config = tomllib.loads(bridge["preset_toml"](preset_id))
-    for circuit_name, fields in overrides.items():
-        next(c for c in config["circuits"] if c["name"] == circuit_name).update(fields)
+    apply(config, overrides)
     out[f"edit:{name}"] = run(tomli_w.dumps(config))
 
 def edited(preset_id: str, overrides: dict) -> dict:
     config = tomllib.loads(bridge["preset_toml"](preset_id))
-    for circuit_name, fields in overrides.items():
-        next(c for c in config["circuits"] if c["name"] == circuit_name).update(fields)
+    apply(config, overrides)
     return config
 
 
 def sweep_point(preset_id: str, base: dict, circuit_name: str, values: dict) -> dict:
     config = edited(preset_id, base)
-    next(c for c in config["circuits"] if c["name"] == circuit_name).update(values)
+    apply(config, {circuit_name: values})
     text = tomli_w.dumps(config)
     path = Path(soundcalc_root) / "_parity_sweep.toml"
     path.write_text(text)
@@ -89,4 +108,13 @@ sweeps = {}
 for name, (preset_id, base, circuit_name, points) in json.loads(Path(sweeps_path).read_text()).items():
     sweeps[name] = [sweep_point(preset_id, base, circuit_name, values) for values in points]
 
-print(json.dumps({"cases": out, "overview": json.loads(bridge["overview"]()), "sweeps": sweeps}))
+print(
+    json.dumps(
+        {
+            "cases": out,
+            "overview": json.loads(bridge["overview"]()),
+            "sweeps": sweeps,
+            "contract": contract.collect(soundcalc_root),
+        }
+    )
+)

@@ -101,9 +101,12 @@ test('the frontier’s cheapest point reaches the target, and nothing smaller do
   await expect(best).toContainText('Smallest proof reaching 100 bits:')
 })
 
-test('zkVMs without a parameter form say they can’t be swept yet', async ({ page }) => {
+test('every family can be swept: SP1 offers FRI fields, lookup fields and per-round entries', async ({ page }) => {
   await open(page)
   await picker(page).selectOption('sp1')
   await page.getByRole('link', { name: 'Sweep', exact: true }).first().click()
-  await expect(page.getByText(/None of SP1’s circuits can be swept yet/)).toBeVisible()
+  const first = page.getByRole('combobox', { name: 'First parameter' })
+  await expect(first.locator('option', { hasText: 'FRI queries (now 124)' })).toHaveCount(1)
+  await expect(first.locator('option', { hasText: 'lookup · Grinding (now 12)' })).toHaveCount(1)
+  await expect(first.locator('option', { hasText: 'Folding factors, round 1 (now 2)' })).toHaveCount(1)
 })

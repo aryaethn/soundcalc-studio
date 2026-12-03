@@ -9,6 +9,8 @@ import { editZiskMain, open } from './helpers.ts'
 
 const DEFERRED = [
   /WorkbenchPage-/,
+  // The parameter forms' metadata (every family): workbench-only.
+  /params-/,
   /ScenariosPage-/,
   /ComparePage-/,
   /SweepPage-/,

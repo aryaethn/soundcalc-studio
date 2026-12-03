@@ -20,6 +20,7 @@ export type ScenarioView = {
   edit: {
     setParam: (circuit: string, key: string, value: ParamValue) => void
     resetParam: (circuit: string, key: string) => void
+    setParams: (circuit: string, values: Record<string, ParamValue | undefined>) => void
     resetCircuit: (circuit: string) => void
   } | null
 }

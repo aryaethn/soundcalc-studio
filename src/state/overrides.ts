@@ -2,7 +2,8 @@
 // parameters differ between two scenarios?". Pure functions over Overrides.
 
 import type { TomlTable } from 'smol-toml'
-import { sameValue } from '@/workbench/params'
+import { sameValue } from '@/state/values'
+import { readEdit } from './edits'
 import type { Overrides, ParamValue } from './scenario'
 
 /** Number of edited parameters. */
@@ -31,10 +32,9 @@ export function editedParams(...all: Overrides[]): ParamRef[] {
   return refs
 }
 
-/** The preset's own value of a parameter (undefined if the circuit or key is absent). */
+/** The preset's own value of a parameter (undefined if the place or key is absent). */
 export function presetValue(config: TomlTable, { circuit, key }: ParamRef): ParamValue | undefined {
-  const section = ((config.circuits ?? []) as TomlTable[]).find((c) => c.name === circuit)
-  return section?.[key]
+  return readEdit(config, circuit, key)
 }
 
 /** What soundcalc will use: the edit if there is one, else the preset's value. */
