@@ -33,3 +33,18 @@ export function buildScenarioToml(presetToml: string, overrides: Overrides): str
   }
   return stringify(config)
 }
+
+/**
+ * For sweeps: the scenario reduced to its [zkevm] header and one circuit,
+ * then one TOML text per point with that circuit's values replaced. Parsed
+ * once; each point only re-serializes one small section.
+ */
+export function sweepPointBuilder(
+  scenarioToml: string,
+  circuitName: string,
+): (values: Record<string, ParamValue>) => string {
+  const config = parseToml(scenarioToml)
+  const section = ((config.circuits ?? []) as TomlTable[]).find((c) => c.name === circuitName)
+  if (!section) throw new Error(`No circuit named "${circuitName}" in this scenario`)
+  return (values) => stringify({ ...config, circuits: [{ ...section, ...values }] })
+}

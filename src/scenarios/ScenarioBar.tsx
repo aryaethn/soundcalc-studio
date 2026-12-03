@@ -6,7 +6,7 @@
 
 import { lazy, Suspense, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { Columns3, Save } from 'lucide-react'
+import { ChartSpline, Columns3, Save } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { usePresets } from '@/engine/queries'
@@ -22,6 +22,7 @@ export function ScenarioBar() {
   const { scenario, dirty } = useOpenScenario()
   const presetId = useStudio((s) => s.presetId)
   const overrides = useStudio((s) => s.overrides)
+  const selectedCircuit = useStudio((s) => s.selectedCircuit)
   const presetName = usePresets().data?.find((p) => p.id === presetId)?.name ?? presetId
   const [saveAsOpen, setSaveAsOpen] = useState(false)
   const [message, setMessage] = useState('')
@@ -88,6 +89,14 @@ export function ScenarioBar() {
       >
         <Columns3 aria-hidden />
         Compare with preset
+      </Link>
+      <Link
+        to="/sweep"
+        search={selectedCircuit ? { circuit: selectedCircuit } : {}}
+        className={buttonVariants({ size: 'sm', variant: 'ghost' })}
+      >
+        <ChartSpline aria-hidden />
+        Sweep
       </Link>
       {/* Announced politely; also a visible confirmation. */}
       <span role="status" className="text-xs text-muted-foreground">

@@ -19,6 +19,23 @@ export function native(): Record<string, Outcome> {
   return nativeCache.cases
 }
 
+/** Native results for one sweep case's points (tests/parity/sweep-cases.json), each a full computation. */
+export function nativeSweep(name: string): NativeSweepPoint[] {
+  nativeCache ??= runNative()
+  return nativeCache.sweeps[name] as NativeSweepPoint[]
+}
+export type NativeSweepPoint =
+  | {
+      verdict: NativeResult['verdict']
+      circuit: {
+        name: string
+        securityLevels: Record<string, Record<string, number>>
+        expectedProofSizeKib: number | null
+        worstProofSizeKib: number | null
+      }
+    }
+  | { error: string }
+
 /** Native soundcalc's summary row for every preset. */
 export function nativeOverview(): NativeOverview {
   nativeCache ??= runNative()

@@ -173,3 +173,71 @@ def worst_case_at(index: int) -> str:
             "worstProofSizeKib": None if bits is None else bits // KIB,
         }
     )
+
+
+# ---- Sweeps: one circuit's parameters varied over a range ----
+# Each circuit is built only from its own TOML section plus the [zkevm]
+# header (see soundcalc's zkVM.load_from_toml), so a point that changes one
+# circuit needs only that circuit rebuilt. The others are computed once, and
+# soundcalc's own verdict code combines them with each new point: the same
+# verdict as a full computation, much faster (the parity test checks this).
+
+SWEEP_BASE_PATH = Path("/tmp/studio_sweep_base.toml")
+SWEEP_POINT_PATH = Path("/tmp/studio_sweep_point.toml")
+_sweep = {}
+
+
+def _memoize_security(circuit):
+    """Compute a circuit's security levels once; later calls return them."""
+    levels = circuit.get_security_levels()
+    circuit.get_security_levels = lambda: levels
+    return levels
+
+
+def prepare_sweep(text: str, circuit_name: str) -> str:
+    """Load the base scenario and precompute every circuit except the swept one."""
+    SWEEP_BASE_PATH.write_text(text)
+    circuits = zkVM.load_from_toml(SWEEP_BASE_PATH).get_circuits()
+    index = [c.get_name() for c in circuits].index(circuit_name)
+    for i, circuit in enumerate(circuits):
+        if i != index:
+            _memoize_security(circuit)
+    _sweep.clear()
+    _sweep.update(circuits=circuits, index=index)
+    return json.dumps({"circuitIndex": index, "isFinal": index == len(circuits) - 1})
+
+
+def sweep_batch(texts_json: str, worst_case: bool) -> str:
+    """Compute several points. Each text is the [zkevm] header plus the swept circuit's section."""
+    results = []
+    for text in json.loads(texts_json):
+        try:
+            results.append(_sweep_point(text, worst_case))
+        except Exception as error:
+            results.append({"error": f"{type(error).__name__}: {error}".strip().splitlines()[-1]})
+    return json.dumps(results, allow_nan=False)
+
+
+def _sweep_point(text: str, worst_case: bool) -> dict:
+    SWEEP_POINT_PATH.write_text(text)
+    # Through soundcalc's public loader, like every other computation here.
+    circuit = zkVM.load_from_toml(SWEEP_POINT_PATH).get_circuits()[0]
+    levels = _memoize_security(circuit)
+    circuits = list(_sweep["circuits"])
+    circuits[_sweep["index"]] = circuit
+    best = _best_security_across_circuits(circuits)
+    expected = None if circuit.proof_size_todo else circuit.get_expected_proof_size_bits()
+    worst = None if circuit.proof_size_todo or not worst_case else circuit.get_proof_size_bits()
+    return {
+        "verdict": {
+            "securityBits": best["security_bits"],
+            "regime": best["regime"],
+            "weakestCircuit": best["circuit"].get_name() if best["circuit"] else None,
+        },
+        "circuit": {
+            "name": circuit.get_name(),
+            "securityLevels": levels,
+            "expectedProofSizeKib": None if expected is None else expected // KIB,
+            "worstProofSizeKib": None if worst is None else worst // KIB,
+        },
+    }

@@ -39,6 +39,12 @@ export function AppShell() {
           >
             Compare
           </Link>
+          <Link
+            to="/sweep"
+            className="text-muted-foreground hover:text-foreground data-[status=active]:text-foreground"
+          >
+            Sweep
+          </Link>
         </nav>
         <div className="ml-auto">
           <ThemeSwitch />

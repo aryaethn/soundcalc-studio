@@ -14,10 +14,15 @@ import {
   type EngineStatus,
   type RequestEnvelope,
   type ResponseMap,
+  type SweepChunk,
   type WorkerMessage,
 } from './protocol'
 
-type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void }
+type Pending = {
+  resolve: (value: unknown) => void
+  reject: (error: Error) => void
+  onProgress?: (chunk: SweepChunk) => void
+}
 
 function createEngine(name: string, { lazy }: { lazy: boolean }) {
   let worker: Worker | null = null
@@ -47,6 +52,10 @@ function createEngine(name: string, { lazy }: { lazy: boolean }) {
       }
       const entry = pending.get(message.id)
       if (!entry) return // cancelled on this side already
+      if (message.type === 'progress') {
+        entry.onProgress?.(message.chunk)
+        return
+      }
       pending.delete(message.id)
       if (message.ok) entry.resolve(message.result)
       else entry.reject(new Error(message.error))
@@ -69,10 +78,11 @@ function createEngine(name: string, { lazy }: { lazy: boolean }) {
    * Send a request; the result type follows from the request type. If
    * `signal` aborts, the worker is told to stop and the promise rejects
    * with an AbortError (the standard error for aborted async work).
+   * `onProgress` receives partial results of long jobs (sweeps).
    */
   function request<T extends EngineRequest['type']>(
     request: Extract<EngineRequest, { type: T }>,
-    { signal }: { signal?: AbortSignal } = {},
+    { signal, onProgress }: { signal?: AbortSignal; onProgress?: (chunk: SweepChunk) => void } = {},
   ): Promise<ResponseMap[T]> {
     const target = start()
     const id = nextId++
@@ -81,7 +91,7 @@ function createEngine(name: string, { lazy }: { lazy: boolean }) {
         reject(signal.reason)
         return
       }
-      pending.set(id, { resolve: resolve as (value: unknown) => void, reject })
+      pending.set(id, { resolve: resolve as (value: unknown) => void, reject, onProgress })
       const envelope: RequestEnvelope = { kind: 'request', id, request }
       target.postMessage(envelope)
 

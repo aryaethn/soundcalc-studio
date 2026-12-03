@@ -42,12 +42,21 @@ export type NativeOverviewRow = {
   circuitCount: number
   inSoundcalcSummary: boolean
 }
-export type NativeRun = { cases: Record<string, Outcome>; overview: NativeOverview }
+export type SweepCases = Record<
+  string,
+  [presetId: string, base: Overrides, circuit: string, points: Record<string, number>[]]
+>
+export type NativeRun = { cases: Record<string, Outcome>; overview: NativeOverview; sweeps: Record<string, unknown[]> }
 
 export const root = path.resolve(import.meta.dirname, '../..')
 export const zipPath = path.join(root, 'public/engine/soundcalc.zip')
 export const bridgePath = path.join(root, 'src/engine/bridge.py')
 export const casesPath = path.join(import.meta.dirname, 'edit-cases.json')
+export const sweepsPath = path.join(import.meta.dirname, 'sweep-cases.json')
+
+export function readSweepCases(): SweepCases {
+  return JSON.parse(readFileSync(sweepsPath, 'utf8'))
+}
 
 export function readEditCases(): EditCases {
   return JSON.parse(readFileSync(casesPath, 'utf8'))
@@ -69,7 +78,7 @@ export function runNative(): NativeRun {
     const python = process.env.PARITY_PYTHON ?? 'python3'
     const output = execFileSync(
       python,
-      [path.join(import.meta.dirname, 'native.py'), extracted, bridgePath, casesPath],
+      [path.join(import.meta.dirname, 'native.py'), extracted, bridgePath, casesPath, sweepsPath],
       {
         encoding: 'utf8',
         maxBuffer: 64 * 1024 * 1024,

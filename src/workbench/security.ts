@@ -21,7 +21,7 @@ export function targetStatus(bits: number, target = TARGET_BITS): TargetStatus {
  * the circuit's total in that regime. For a "mixed" verdict soundcalc
  * credits each circuit with its best regime, so we show that one.
  */
-export function creditedSecurity(circuit: CircuitResult, verdict: Verdict) {
+export function creditedSecurity(circuit: Pick<CircuitResult, 'securityLevels'>, verdict: Pick<Verdict, 'regime'>) {
   const levels = circuit.securityLevels
   if (verdict.regime in levels) {
     return { regime: verdict.regime, bits: levels[verdict.regime].total }

@@ -9,7 +9,9 @@
 // Every preset and every case in edit-cases.json is compared: security
 // levels per round, verdict, expected and worst-case sizes, and errors.
 // Also the Overview's build-time snapshot (src/generated/overview.json):
-// its rows must equal native soundcalc's summary.
+// its rows must equal native soundcalc's summary. And sweeps: every point
+// in sweep-cases.json, computed the app's way (only the swept circuit
+// rebuilt, see bridge.py) must equal a full native computation.
 //
 // Needs Python 3.11+ with tomli-w (`pip install tomli-w`). Set
 // PARITY_PYTHON to use a specific interpreter.
@@ -17,10 +19,10 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { loadPyodide } from 'pyodide'
-import { buildScenarioToml } from '../../src/state/scenario.ts'
-import { bridgePath, type Outcome, readEditCases, root, runNative, zipPath } from './native.ts'
+import { buildScenarioToml, sweepPointBuilder } from '../../src/state/scenario.ts'
+import { bridgePath, type Outcome, readEditCases, readSweepCases, root, runNative, zipPath } from './native.ts'
 
-const { cases: native, overview: nativeOverview } = runNative()
+const { cases: native, overview: nativeOverview, sweeps: nativeSweeps } = runNative()
 
 // ---- Studio side: Pyodide, as in the worker ----
 const pyodide = await loadPyodide()
@@ -48,8 +50,29 @@ for (const [name, [presetId, overrides]] of Object.entries(readEditCases())) {
   studio[`edit:${name}`] = studioRun(buildScenarioToml(call('preset_toml', presetId), overrides))
 }
 
+// Sweeps, as the worker runs them: prepare once, then one-circuit TOML
+// texts from the same builder the worker uses.
+const studioSweeps: Record<string, unknown[]> = {}
+for (const [name, [presetId, base, circuit, points]] of Object.entries(readSweepCases())) {
+  const toml = buildScenarioToml(call('preset_toml', presetId), base)
+  call('prepare_sweep', toml, circuit)
+  const pointToml = sweepPointBuilder(toml, circuit)
+  studioSweeps[name] = JSON.parse(call('sweep_batch', JSON.stringify(points.map(pointToml)), true))
+}
+
 // ---- Compare ----
 let failures = 0
+for (const name of Object.keys(nativeSweeps)) {
+  nativeSweeps[name].forEach((expected, i) => {
+    const a = JSON.stringify(expected)
+    const b = JSON.stringify(studioSweeps[name]?.[i])
+    if (a !== b) failures++
+    const what = 'error' in (expected as object) ? `same error (${(expected as { error: string }).error})` : 'identical'
+    console.log(
+      `${a === b ? 'ok  ' : 'FAIL'} sweep:${name}[${i}]: ${a === b ? what : `\n  native: ${a.slice(0, 300)}\n  studio: ${b?.slice(0, 300)}`}`,
+    )
+  })
+}
 for (const key of Object.keys(native)) {
   const a = JSON.stringify(native[key])
   const b = JSON.stringify(studio[key])
@@ -86,7 +109,7 @@ if (missing.length) {
 }
 console.log(
   failures === 0
-    ? `\nParity: all ${Object.keys(native).length} cases and the overview snapshot identical.`
+    ? `\nParity: all ${Object.keys(native).length} cases, ${Object.values(nativeSweeps).flat().length} sweep points and the overview snapshot identical.`
     : `\nParity: ${failures} FAILED.`,
 )
 process.exit(failures === 0 ? 0 : 1)

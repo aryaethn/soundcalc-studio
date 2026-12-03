@@ -12,6 +12,7 @@
 
 import { loadPyodide, type PyodideAPI } from 'pyodide'
 import type { PyCallable } from 'pyodide/ffi'
+import { sweepPointBuilder } from '@/state/scenario'
 import bridgeSource from './bridge.py?raw'
 import {
   CANCELLED,
@@ -20,6 +21,8 @@ import {
   type RequestEnvelope,
   type ResponseMap,
   type SoundcalcSource,
+  type SweepInfo,
+  type SweepPointResult,
   type WorkerMessage,
   type WorstCaseCircuit,
 } from './protocol'
@@ -39,6 +42,8 @@ type Bridge = {
   computeToml: PyCallable
   prepareWorstCase: PyCallable
   worstCaseAt: PyCallable
+  prepareSweep: PyCallable
+  sweepBatch: PyCallable
 }
 
 function sendStatus(status: EngineStatus) {
@@ -70,6 +75,8 @@ async function boot(): Promise<Bridge> {
     computeToml: pyodide.globals.get('compute_toml'),
     prepareWorstCase: pyodide.globals.get('prepare_worst_case'),
     worstCaseAt: pyodide.globals.get('worst_case_at'),
+    prepareSweep: pyodide.globals.get('prepare_sweep'),
+    sweepBatch: pyodide.globals.get('sweep_batch'),
   }
   sendStatus({ stage: 'ready', source, bootMs: Math.round(performance.now() - started) })
   return bridge
@@ -114,6 +121,9 @@ function yieldToEventLoop() {
   })
 }
 
+/** Points per sweep batch: about 10–40 ms of work for ZisK's largest circuits. */
+const SWEEP_BATCH = 25
+
 async function handle(bridge: Bridge, id: number, request: EngineRequest): Promise<ResponseMap[keyof ResponseMap]> {
   switch (request.type) {
     case 'listPresets':
@@ -131,6 +141,21 @@ async function handle(bridge: Bridge, id: number, request: EngineRequest): Promi
         circuits.push(JSON.parse(bridge.worstCaseAt(index) as string) as WorstCaseCircuit)
       }
       return circuits
+    }
+    case 'sweep': {
+      const info = JSON.parse(bridge.prepareSweep(request.toml, request.circuit) as string) as SweepInfo
+      const pointToml = sweepPointBuilder(request.toml, request.circuit)
+      // In batches: each batch is one call into Python and one message to
+      // the page (fewer, larger messages are cheaper), and between batches
+      // the worker can notice a cancel.
+      for (let start = 0; start < request.points.length; start += SWEEP_BATCH) {
+        await yieldToEventLoop()
+        throwIfCancelled(id)
+        const texts = request.points.slice(start, start + SWEEP_BATCH).map(pointToml)
+        const results = JSON.parse(bridge.sweepBatch(JSON.stringify(texts), request.worstCase) as string)
+        scope.postMessage({ type: 'progress', id, chunk: { start, results: results as SweepPointResult[] } })
+      }
+      return info
     }
     default: {
       // If a new request type is added to protocol.ts but not handled here,

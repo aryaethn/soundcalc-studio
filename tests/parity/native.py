@@ -1,13 +1,17 @@
 """Native side of the parity test: soundcalc in CPython.
 
-Usage: python3 native.py <soundcalc_root> <bridge.py> <edit-cases.json>
+Usage: python3 native.py <soundcalc_root> <bridge.py> <edit-cases.json> <sweep-cases.json>
 
 <soundcalc_root> holds the `soundcalc` package extracted from the same zip
 the app ships. Edits are applied with Python's own TOML tools (tomllib to
 read, tomli_w to write), independently of the app's TypeScript TOML code,
 so the comparison also checks that code.
 
-Prints one JSON object to stdout: {"cases": {...}, "overview": {...}}.
+Sweep points are computed as full scenarios (every circuit, the usual
+way), so the comparison checks the app's shortcut of rebuilding only the
+swept circuit.
+
+Prints one JSON object to stdout: {"cases": {...}, "overview": {...}, "sweeps": {...}}.
 """
 
 import json
@@ -17,7 +21,7 @@ from pathlib import Path
 
 import tomli_w
 
-soundcalc_root, bridge_path, cases_path = sys.argv[1:4]
+soundcalc_root, bridge_path, cases_path, sweeps_path = sys.argv[1:5]
 sys.path.insert(0, soundcalc_root)
 bridge = {}
 exec(Path(bridge_path).read_text(), bridge)
@@ -49,4 +53,40 @@ for name, (preset_id, overrides) in json.loads(Path(cases_path).read_text()).ite
         next(c for c in config["circuits"] if c["name"] == circuit_name).update(fields)
     out[f"edit:{name}"] = run(tomli_w.dumps(config))
 
-print(json.dumps({"cases": out, "overview": json.loads(bridge["overview"]())}))
+def edited(preset_id: str, overrides: dict) -> dict:
+    config = tomllib.loads(bridge["preset_toml"](preset_id))
+    for circuit_name, fields in overrides.items():
+        next(c for c in config["circuits"] if c["name"] == circuit_name).update(fields)
+    return config
+
+
+def sweep_point(preset_id: str, base: dict, circuit_name: str, values: dict) -> dict:
+    config = edited(preset_id, base)
+    next(c for c in config["circuits"] if c["name"] == circuit_name).update(values)
+    text = tomli_w.dumps(config)
+    path = Path(soundcalc_root) / "_parity_sweep.toml"
+    path.write_text(text)
+    try:
+        result = json.loads(bridge["_compute_file"](path))
+    except Exception as error:
+        return {"error": last_line(error)}
+    index = next(i for i, c in enumerate(result["circuits"]) if c["name"] == circuit_name)
+    bridge["prepare_worst_case"](text)
+    worst = json.loads(bridge["worst_case_at"](index))
+    circuit = result["circuits"][index]
+    return {
+        "verdict": result["verdict"],
+        "circuit": {
+            "name": circuit["name"],
+            "securityLevels": circuit["securityLevels"],
+            "expectedProofSizeKib": circuit["expectedProofSizeKib"],
+            "worstProofSizeKib": worst["worstProofSizeKib"],
+        },
+    }
+
+
+sweeps = {}
+for name, (preset_id, base, circuit_name, points) in json.loads(Path(sweeps_path).read_text()).items():
+    sweeps[name] = [sweep_point(preset_id, base, circuit_name, values) for values in points]
+
+print(json.dumps({"cases": out, "overview": json.loads(bridge["overview"]()), "sweeps": sweeps}))

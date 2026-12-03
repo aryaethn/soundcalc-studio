@@ -1,0 +1,40 @@
+{
+  "zisk-main-queries-blowup": [
+    "zisk",
+    {},
+    "Main",
+    [
+      { "num_queries": 100, "rho": 0.5 },
+      { "num_queries": 212, "rho": 0.25 },
+      { "num_queries": 300, "rho": 0.125 }
+    ]
+  ],
+  "zisk-rom-with-edited-base": [
+    "zisk",
+    { "Main": { "num_queries": 180, "grinding_query_phase": 20 } },
+    "Rom",
+    [{ "rho": 0.25 }, { "rho": 0.5 }, { "num_queries": 40 }]
+  ],
+  "airbender-final-grid": [
+    "airbender",
+    {},
+    "generalized_circuit",
+    [
+      { "num_queries": 50, "grinding_query_phase": 0 },
+      { "num_queries": 87, "grinding_query_phase": 28 },
+      { "num_queries": 160, "grinding_query_phase": 20 }
+    ]
+  ],
+  "openvm-final-queries": [
+    "openvm",
+    { "app": { "num_queries": 150 } },
+    "internal",
+    [{ "num_queries": 60 }, { "num_queries": 118 }]
+  ],
+  "airbender-queries-1d": [
+    "airbender",
+    {},
+    "generalized_circuit",
+    [{ "num_queries": 50 }, { "num_queries": 87 }, { "num_queries": 124 }, { "num_queries": 161 }]
+  ]
+}

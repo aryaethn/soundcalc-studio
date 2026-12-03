@@ -49,6 +49,27 @@ export type WorstCaseCircuit = {
   worstProofSizeKib: number | null
 }
 
+/** One sweep point's values: parameter key → value, for the swept circuit. */
+export type SweepValues = Record<string, number>
+
+export type SweepPointResult =
+  | {
+      verdict: Verdict
+      circuit: {
+        name: string
+        securityLevels: SecurityLevels
+        expectedProofSizeKib: number | null
+        /** null unless worst case was requested (and known). */
+        worstProofSizeKib: number | null
+      }
+    }
+  | { error: string }
+
+/** A batch of results, streamed while a sweep runs. `start` is the first point's index. */
+export type SweepChunk = { start: number; results: SweepPointResult[] }
+
+export type SweepInfo = { circuitIndex: number; isFinal: boolean }
+
 /** The soundcalc commit the engine is running. */
 export type SoundcalcSource = { repo: string; commit: string; date: string }
 
@@ -60,6 +81,11 @@ export type EngineRequest =
   | { type: 'computeToml'; toml: string }
   /** Slow: run by the second worker one circuit at a time, cancellable. */
   | { type: 'worstCase'; toml: string }
+  /**
+   * Many points of one circuit; results stream back as progress messages
+   * (SweepChunk), the response comes at the end. Cancellable.
+   */
+  | { type: 'sweep'; toml: string; circuit: string; points: SweepValues[]; worstCase: boolean }
 
 /** What each request type resolves to. */
 export type ResponseMap = {
@@ -67,6 +93,7 @@ export type ResponseMap = {
   presetToml: string
   computeToml: ZkvmResult
   worstCase: WorstCaseCircuit[]
+  sweep: SweepInfo
 }
 
 /**
@@ -90,5 +117,7 @@ export type EngineStatus =
 
 export type WorkerMessage =
   | { type: 'status'; status: EngineStatus }
+  /** Part of a long job's result, before its response (e.g. a sweep batch). */
+  | { type: 'progress'; id: number; chunk: SweepChunk }
   | { type: 'response'; id: number; ok: true; result: ResponseMap[keyof ResponseMap] }
   | { type: 'response'; id: number; ok: false; error: string }

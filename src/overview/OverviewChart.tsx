@@ -7,11 +7,11 @@
 //
 // Code splitting: loaded lazily by OverviewPage, so the table appears first.
 
-import { useState } from 'react'
 import { AxisBottom, AxisLeft } from '@visx/axis'
 import { Group } from '@visx/group'
 import { scaleLinear, scaleLog } from '@visx/scale'
 import { Hint } from '@/components/Hint'
+import { useElementWidth } from '@/components/useElementWidth'
 import type { TargetStatus } from '@/workbench/security'
 import { type Box, placeLabels, textWidth } from './labels'
 import { isBroken, type OverviewRow, snapshot } from './snapshot'
@@ -38,14 +38,7 @@ type Plotted = OverviewRow & { expectedProofSizeKib: number }
 
 export function OverviewChart({ onOpen }: { onOpen: (presetId: string) => void }) {
   // The SVG's width follows its container: measured, then redrawn on resize.
-  const [width, setWidth] = useState(0)
-  const measure = (element: HTMLDivElement | null) => {
-    if (!element) return
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
-    observer.observe(element)
-    // React 19: a ref callback may return a cleanup function.
-    return () => observer.disconnect()
-  }
+  const [measure, width] = useElementWidth<HTMLDivElement>()
 
   const rows = snapshot.zkvms.filter((row): row is Plotted => !isBroken(row) && row.expectedProofSizeKib !== null)
   const { may2026, end2026 } = TARGETS
@@ -91,7 +84,9 @@ export function OverviewChart({ onOpen }: { onOpen: (presetId: string) => void }
   )
 
   return (
-    <div ref={measure} className="w-full">
+    // The height is reserved before the width is known: otherwise the page
+    // below would jump up for a moment, then back down once it's measured.
+    <div ref={measure} className="w-full" style={{ height: HEIGHT }}>
       {width > 0 && (
         <svg width={width} height={HEIGHT} role="group" aria-labelledby="chart-title" aria-describedby="chart-desc">
           <Group left={MARGIN.left} top={MARGIN.top}>

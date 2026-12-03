@@ -1,8 +1,9 @@
 // Every route in the app, in one place (code-based routing).
-// Sweep and Learn join here later in v1.
+// Learn joins here later in v1.
 
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent } from '@tanstack/react-router'
 import { OverviewPage } from '@/overview/OverviewPage'
+import type { SweepSearch } from '@/sweep/model'
 import { AppShell } from './AppShell'
 import { NotFound } from './NotFound'
 
@@ -57,7 +58,27 @@ const compareRoute = createRoute({
   pendingComponent: loading,
 })
 
-const routeTree = rootRoute.addChildren([overviewRoute, workbenchRoute, scenariosRoute, compareRoute, shareRoute])
+// Parameter sweeps on the workbench draft. The last run's settings are in
+// the search params, checked again by the page against the draft's zkVM.
+const sweepRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/sweep',
+  validateSearch: (search: Record<string, unknown>): SweepSearch => {
+    const text = (key: string) => (typeof search[key] === 'string' ? { [key]: search[key] as string } : {})
+    return { ...text('circuit'), ...text('x'), ...text('y'), ...(search.wc === true ? { wc: true } : {}) }
+  },
+  component: lazyRouteComponent(() => import('@/sweep/SweepPage'), 'SweepPage'),
+  pendingComponent: loading,
+})
+
+const routeTree = rootRoute.addChildren([
+  overviewRoute,
+  workbenchRoute,
+  scenariosRoute,
+  compareRoute,
+  sweepRoute,
+  shareRoute,
+])
 
 export const router = createRouter({
   routeTree,
