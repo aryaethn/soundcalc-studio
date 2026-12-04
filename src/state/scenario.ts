@@ -31,7 +31,7 @@ export function parseToml(text: string): TomlTable {
 /**
  * The base's TOML with the overrides applied, ready for soundcalc: only the
  * edited values are rewritten, so comments and formatting survive (see
- * src/toml/write.ts). The same text is what "Export TOML" downloads.
+ * src/toml/write.ts). The same text is what "Export" downloads.
  */
 export function buildScenarioToml(baseToml: string, overrides: Overrides): string {
   return writeScenarioToml(baseToml, overrides).text

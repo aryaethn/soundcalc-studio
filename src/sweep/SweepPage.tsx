@@ -34,8 +34,13 @@ import {
   type SweepSettings,
   toRows,
 } from './model'
+import type { ChartExportSpec } from '@/export/chart-export'
+import { ExportChartButton } from '@/export/ExportChartButton'
+import { ExportTableButton } from '@/export/ExportTableButton'
+import { slug } from '@/lib/slug'
 import { FrontierPanel } from './FrontierPanel'
-import type { HeatMetric } from './SweepHeatmap'
+import { sweepTable } from './sweep-export'
+import { type HeatMetric, heatScale } from './heat-colors'
 import { type SweepRun, useCancelSweep, useSweep } from './useSweep'
 
 // Code splitting: the charts (and visx) load with the first result.
@@ -120,6 +125,7 @@ export function SweepPage() {
           isFinal={circuits.at(-1)?.name === settings.circuit}
           settings={settings}
           presetId={presetId}
+          zkvmName={presetName}
           overrides={overrides}
         />
       )}
@@ -332,8 +338,10 @@ function SweepResults({
   isFinal,
   settings,
   presetId,
+  zkvmName,
   overrides,
 }: {
+  zkvmName: string
   config: TomlTable
   circuit: CircuitChoice
   isFinal: boolean
@@ -343,6 +351,8 @@ function SweepResults({
 }) {
   const navigate = useNavigate()
   const sizeStatus = useSizeEngineStatus()
+  const engineStatus = useEngineStatus()
+  const commit = engineStatus.stage === 'ready' ? engineStatus.source.commit : null
   const [cursor, setCursor] = useState<number | null>(null)
   const [target, setTarget] = useState(128)
   const [metric, setMetric] = useState<HeatMetric>('security')
@@ -377,6 +387,47 @@ function SweepResults({
     void navigate({ to: '/workbench' })
   }
 
+  /** What the exported chart carries besides the chart (decision 29d). */
+  function chartSpec(): ChartExportSpec {
+    const swept = yField ? `${xField.label} × ${yField.label}` : xField.label
+    const short = commit ? ` · soundcalc ${commit.slice(0, 7)}` : ''
+    const measured = {
+      target,
+      bits: rows.map((r) => r.bits).filter((v): v is number => v !== null),
+      sizes: rows.map((r) => r.size).filter((v): v is number => v !== null),
+    }
+    const light = heatScale('light', metric, measured)
+    return {
+      title: `${zkvmName} · ${circuit.name}: ${swept}`,
+      caption: `Sweep of ${results.length} points on top of the workbench draft${short}`,
+      legend: yField
+        ? [
+            {
+              label: metric === 'security' ? `bits (neutral at the ${target}-bit target)` : 'KiB expected',
+              swatch: {
+                shape: 'gradient',
+                stops: { light: light.stops(11), dark: heatScale('dark', metric, measured).stops(11) },
+                from: String(light.domain[0]),
+                to: String(light.domain[1]),
+              },
+            },
+            { label: `${target}-bit contour`, swatch: { shape: 'line', color: 'var(--foreground)' } },
+          ]
+        : [
+            { label: `${circuit.name} (its credited regime)`, swatch: { shape: 'line', color: 'var(--foreground)' } },
+            { label: 'whole zkVM’s verdict', swatch: { shape: 'dashed', color: 'var(--muted-foreground)' } },
+            { label: 'frontier', swatch: { shape: 'ring', color: 'var(--foreground)' } },
+            { label: `cheapest reaching ${target} bits`, swatch: { shape: 'dot', color: 'var(--status-meets)' } },
+          ],
+      notes: [
+        yField
+          ? 'Dots in a cell: frontier points; green: the cheapest reaching the target. ×: rejected by soundcalc.'
+          : 'Size panel: solid is the expected proof size, dotted the worst case. ×: rejected by soundcalc.',
+      ],
+      fileName: slug(`${zkvmName} ${circuit.name} sweep`),
+    }
+  }
+
   const chartProps = {
     rows,
     xField,
@@ -409,6 +460,13 @@ function SweepResults({
             </Button>
           )
         )}
+        {results.length > 0 && (
+          <ExportTableButton
+            label="Export the sweep’s points"
+            fileName={slug(`${zkvmName} ${circuit.name} sweep`)}
+            tables={() => [sweepTable({ rows, xField, yField, circuit: circuit.name, zkvmName, commit })]}
+          />
+        )}
         {rejected.length > 0 && (
           <span className="text-xs text-muted-foreground">
             × {rejected.length} rejected by soundcalc, e.g. “{rejected[0].error}”
@@ -427,17 +485,28 @@ function SweepResults({
             circuit={circuit.name}
             onUse={applyValues}
           />
-          {yField && (
-            <SegmentedSwitch
-              label="Heatmap color"
-              value={metric}
-              onChange={setMetric}
-              options={[
-                { value: 'security', label: 'Security' },
-                { value: 'size', label: 'Proof size' },
-              ]}
-            />
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {yField ? (
+              <SegmentedSwitch
+                label="Heatmap color"
+                value={metric}
+                onChange={setMetric}
+                options={[
+                  { value: 'security', label: 'Security' },
+                  { value: 'size', label: 'Proof size' },
+                ]}
+              />
+            ) : (
+              <span />
+            )}
+            {results.length > 0 && (
+              <ExportChartButton
+                label="Export the chart"
+                svg={() => document.querySelector<SVGSVGElement>('svg[data-chart="sweep"]')}
+                spec={chartSpec}
+              />
+            )}
+          </div>
           <Suspense fallback={<div className="h-96" />}>
             {yField ? (
               <SweepHeatmap {...chartProps} yField={yField} xs={grid.xs} ys={grid.ys!} metric={metric} />

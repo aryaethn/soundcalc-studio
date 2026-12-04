@@ -3,6 +3,7 @@
 // formatting survive, plus one comment line saying where it came from.
 
 import { writeScenarioToml } from '@/toml/write'
+import { slug } from '@/lib/slug'
 import type { Overrides } from '@/state/scenario'
 
 const NOTE = '# Exported from soundcalc Studio'
@@ -22,11 +23,4 @@ export function exportToml(
 }
 
 /** "ZisK – 2 edits" → "zisk-2-edits.toml". */
-export function fileNameFor(name: string): string {
-  const slug = name
-    .normalize('NFKD')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-  return `${slug || 'scenario'}.toml`
-}
+export const fileNameFor = (name: string) => `${slug(name)}.toml`

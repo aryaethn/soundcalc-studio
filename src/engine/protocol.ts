@@ -81,6 +81,8 @@ export type EngineRequest =
   | { type: 'computeToml'; toml: string }
   /** Slow: run by the second worker one circuit at a time, cancellable. */
   | { type: 'worstCase'; toml: string }
+  /** soundcalc's own markdown report for a scenario (slow: includes worst-case sizes). */
+  | { type: 'report'; toml: string }
   /**
    * Many points of one circuit; results stream back as progress messages
    * (SweepChunk), the response comes at the end. Cancellable.
@@ -93,6 +95,7 @@ export type ResponseMap = {
   presetToml: string
   computeToml: ZkvmResult
   worstCase: WorstCaseCircuit[]
+  report: string
   sweep: SweepInfo
 }
 

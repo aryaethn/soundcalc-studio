@@ -1,6 +1,6 @@
-// "TOML": export a scenario as a soundcalc TOML file. The button is in the
-// page's bundle; the popover's contents (and the TOML writer's work) load
-// on intent, like Share.
+// "Export": a scenario as a soundcalc TOML file, or as soundcalc's own
+// report. The button is in the page's bundle; the popover's contents (and
+// the TOML writer's work) load on intent, like Share.
 
 import { lazy, Suspense, useState } from 'react'
 import { FileDown } from 'lucide-react'
@@ -21,7 +21,7 @@ const ExportTomlPanel = lazy(() => loadPanel().then((m) => ({ default: m.ExportT
  */
 export function ExportTomlButton({
   scenario,
-  label = 'Export TOML',
+  label = 'Export',
   iconOnly = false,
 }: {
   scenario?: ExportScenario

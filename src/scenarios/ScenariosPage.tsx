@@ -245,7 +245,7 @@ function ScenarioRow({
           </Button>
           <ExportTomlButton
             iconOnly
-            label={`Export ${scenario.name} as TOML`}
+            label={`Export ${scenario.name}`}
             scenario={{ presetId: scenario.presetId, overrides: scenario.overrides, name: scenario.name }}
           />
           <Button size="icon-sm" variant="ghost" aria-label={`Delete ${scenario.name}`} onClick={onDelete}>

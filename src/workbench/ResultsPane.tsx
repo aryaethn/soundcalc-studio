@@ -1,9 +1,13 @@
 // Right pane: the selected circuit's totals, size and per-round table.
 
 import { SegmentedSwitch } from '@/components/SegmentedSwitch'
+import { useEngineStatus } from '@/engine/queries'
+import { ExportTableButton } from '@/export/ExportTableButton'
+import { slug } from '@/lib/slug'
 import { useScenario, useScenarioResult } from '@/state/scenario-context'
 import { useStudio } from '@/state/studio'
 import { RoundTable } from './RoundTable'
+import { roundTables } from './round-table-export'
 import { WorstCaseSize } from './WorstCaseSize'
 import { staleClass } from './stale'
 
@@ -13,6 +17,8 @@ export function ResultsPane() {
   const setView = useStudio((s) => s.setRoundTableView)
   // Same query key as the circuit list, so this reads the same cached result.
   const shown = useScenarioResult()
+  const status = useEngineStatus()
+  const commit = status.stage === 'ready' ? status.source.commit : null
 
   const data = 'data' in shown ? shown.data : undefined
   const circuit = data?.circuits.find((c) => c.name === selectedCircuit)
@@ -39,15 +45,30 @@ export function ResultsPane() {
               </span>
             </p>
           </div>
-          <SegmentedSwitch
-            label="Round table view"
-            value={view}
-            onChange={setView}
-            options={[
-              { value: 'numbers', label: 'Numbers' },
-              { value: 'strip', label: 'Dot strip' },
-            ]}
-          />
+          <div className="flex shrink-0 items-center gap-1">
+            <ExportTableButton
+              label="Export the per-round table"
+              fileName={slug(`${data!.name} ${circuit.name} rounds`)}
+              scopes={
+                data!.circuits.length > 1
+                  ? [
+                      { value: 'circuit', label: `${circuit.name} only` },
+                      { value: 'all', label: `All ${data!.circuits.length} circuits` },
+                    ]
+                  : undefined
+              }
+              tables={(scope) => roundTables(data!, circuit.name, scope, commit)}
+            />
+            <SegmentedSwitch
+              label="Round table view"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'numbers', label: 'Numbers' },
+                { value: 'strip', label: 'Dot strip' },
+              ]}
+            />
+          </div>
         </div>
         {view === 'strip' && (
           <p className="mt-2 flex items-center gap-3 text-xs text-muted-foreground" aria-hidden>

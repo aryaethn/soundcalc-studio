@@ -131,7 +131,7 @@ test('a dropped file opens with native numbers; the export keeps its comments an
   await makeTeamEdits(page)
   await expectNative(page, 'edit:team-vm-edits')
 
-  await page.getByRole('button', { name: 'Export TOML' }).click()
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
   await expect(page.getByText('Only the edited values are rewritten')).toBeVisible()
   const [download] = await Promise.all([
     page.waitForEvent('download'),

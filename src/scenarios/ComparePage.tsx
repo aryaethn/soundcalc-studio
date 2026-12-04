@@ -11,7 +11,9 @@ import { useNavigate, useSearch } from '@tanstack/react-router'
 import { X } from 'lucide-react'
 import type { TomlTable } from 'smol-toml'
 import { Button } from '@/components/ui/button'
-import { presetTomlQuery, worstCaseQuery, zkvmQuery } from '@/engine/queries'
+import { presetTomlQuery, useEngineStatus, worstCaseQuery, zkvmQuery } from '@/engine/queries'
+import { ExportTableButton } from '@/export/ExportTableButton'
+import { slug } from '@/lib/slug'
 import { baseName, useBases } from '@/imports/bases'
 import { editedParams, effectiveValue, type ParamRef } from '@/state/overrides'
 import { parseToml } from '@/state/scenario'
@@ -22,6 +24,7 @@ import { type ColumnRef, columnKey, formatColumns, MAX_COLUMNS, parseColumns } f
 import { useScenarios } from './store'
 import { type Column, type ColumnData, formatNumber, paramLabel, specOf } from './compare-model'
 import { Delta } from './Delta'
+import { compareTables } from './compare-export'
 import { WhatChanged } from './WhatChanged'
 
 export function ComparePage() {
@@ -34,6 +37,8 @@ export function ComparePage() {
   // Changing the columns changes the URL, so Back undoes it.
   const setRefs = (next: ColumnRef[]) => navigate({ search: next.length ? { c: formatColumns(next) } : {} })
   const reference = data[0]
+  const status = useEngineStatus()
+  const commit = status.stage === 'ready' ? status.source.commit : null
 
   return (
     <div className="h-full overflow-auto">
@@ -45,7 +50,16 @@ export function ComparePage() {
               Up to {MAX_COLUMNS} scenarios. The first column is the reference; the others show differences from it.
             </p>
           </div>
-          <AddColumn refs={refs} onAdd={(ref) => setRefs([...refs, ref])} />
+          <div className="flex items-center gap-2">
+            {data.length > 0 && (
+              <ExportTableButton
+                label="Export the comparison"
+                fileName={slug(`compare ${data.map((d) => d.column.title).join(' vs ')}`)}
+                tables={() => compareTables(data, commit)}
+              />
+            )}
+            <AddColumn refs={refs} onAdd={(ref) => setRefs([...refs, ref])} />
+          </div>
         </header>
 
         {data.length === 0 ? (

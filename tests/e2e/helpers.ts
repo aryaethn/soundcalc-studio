@@ -36,6 +36,14 @@ export type NativeSweepPoint =
     }
   | { error: string }
 
+/** soundcalc's markdown report, natively, for a case key ("preset:zisk", "edit:<name>"). */
+export function nativeReport(key: string): string {
+  nativeCache ??= runNative()
+  const report = nativeCache.reports[key]
+  if (report === undefined) throw new Error(`no native report for ${key}`)
+  return report
+}
+
 /** Native soundcalc's summary row for every preset. */
 export function nativeOverview(): NativeOverview {
   nativeCache ??= runNative()

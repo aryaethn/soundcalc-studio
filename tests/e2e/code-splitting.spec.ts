@@ -29,6 +29,9 @@ const DEFERRED = [
   /ImportDialog-/,
   /ExportTomlPanel-/,
   /write-/,
+  // Table and chart exports: the menus, the writers and the chart exporter.
+  /ExportTablePanel-/,
+  /ExportChartPanel-/,
 ]
 
 function recordScripts(page: Page): string[] {

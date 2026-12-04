@@ -58,6 +58,8 @@ export type NativeRun = {
   cases: Record<string, Outcome>
   overview: NativeOverview
   sweeps: Record<string, unknown[]>
+  /** soundcalc's markdown report for every case soundcalc loads. */
+  reports: Record<string, string>
   contract: Contract
 }
 

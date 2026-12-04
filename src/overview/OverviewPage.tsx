@@ -2,22 +2,34 @@
 // it appears instantly while the engine starts in the background (ready for
 // when the visitor opens a zkVM in the workbench).
 
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useReplaceWorking } from '@/state/useReplaceWorking'
 import { Mark } from '@/workbench/StatusMark'
-import { Leaderboard } from './Leaderboard'
+import { DEFAULT_SORT, Leaderboard, sortedRows } from './Leaderboard'
+import { leaderboardTable } from './leaderboard-export'
+import type { ChartExportSpec } from '@/export/chart-export'
 import { snapshot } from './snapshot'
 import { TARGETS } from './targets'
 
 // Code splitting: the chart (and visx) arrive after the table, which is the
 // part a visitor can read first.
 const OverviewChart = lazy(() => import('./OverviewChart').then((m) => ({ default: m.OverviewChart })))
+// The export buttons too: their popover code would otherwise be part of
+// the first download, for buttons few visitors press. They appear a moment
+// after the table, in place (nothing moves).
+const ExportTableButton = lazy(() =>
+  import('@/export/ExportTableButton').then((m) => ({ default: m.ExportTableButton })),
+)
+const ExportChartButton = lazy(() =>
+  import('@/export/ExportChartButton').then((m) => ({ default: m.ExportChartButton })),
+)
 
 export function OverviewPage() {
   const navigate = useNavigate()
   const { replace, dialog } = useReplaceWorking('this zkVM')
   const { source } = snapshot
+  const [sort, setSort] = useState(DEFAULT_SORT)
 
   function open(presetId: string) {
     // Asks first if the workbench has edits that this would discard.
@@ -53,9 +65,18 @@ export function OverviewPage() {
 
         <section aria-labelledby="chart-title" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-            <h2 id="chart-title" className="text-sm font-medium">
-              Security against proof size
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 id="chart-title" className="text-sm font-medium">
+                Security against proof size
+              </h2>
+              <Suspense fallback={null}>
+                <ExportChartButton
+                  label="Export the chart"
+                  svg={() => document.querySelector<SVGSVGElement>('svg[data-chart="overview"]')}
+                  spec={overviewChartSpec}
+                />
+              </Suspense>
+            </div>
             <ChartLegend />
           </div>
           <p id="chart-desc" className="sr-only">
@@ -69,17 +90,54 @@ export function OverviewPage() {
 
         <section aria-labelledby="leaderboard-title" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-            <h2 id="leaderboard-title" className="text-sm font-medium">
-              Leaderboard
-            </h2>
+            {/* The button sits beside the heading, not in it: inside, its
+                label would become part of the heading's (and the section's) name. */}
+            <div className="flex items-center gap-2">
+              <h2 id="leaderboard-title" className="text-sm font-medium">
+                Leaderboard
+              </h2>
+              <Suspense fallback={null}>
+                <ExportTableButton
+                  label="Export the leaderboard"
+                  fileName={`soundcalc-leaderboard-${source.commit.slice(0, 7)}`}
+                  tables={() => [leaderboardTable(sortedRows(sort))]}
+                />
+              </Suspense>
+            </div>
             <Legend />
           </div>
-          <Leaderboard onOpen={open} />
+          <Leaderboard onOpen={open} sort={sort} setSort={setSort} />
         </section>
       </div>
       {dialog}
     </div>
   )
+}
+
+/** What the exported chart carries besides the chart: on screen, these sit around it. */
+function overviewChartSpec(): ChartExportSpec {
+  const { may2026, end2026 } = TARGETS
+  const { source } = snapshot
+  return {
+    title: 'Security against proof size',
+    caption: `Every zkVM soundcalc models · soundcalc ${source.commit.slice(0, 7)} (${source.date})`,
+    legend: [
+      {
+        label: `End of 2026 target: ≥ ${end2026.bits} bits, ≤ ${end2026.kib} KiB`,
+        swatch: { shape: 'rect', color: 'var(--status-meets)', alpha: { light: 0.18, dark: 0.25 } },
+      },
+      {
+        label: `${may2026.label} target: ≥ ${may2026.bits} bits, ≤ ${may2026.kib} KiB`,
+        swatch: { shape: 'rect', color: 'var(--status-near)', alpha: { light: 0.12, dark: 0.15 } },
+      },
+      { label: `meets the ${end2026.label} target`, swatch: { shape: 'dot', color: 'var(--status-meets)' } },
+      { label: `meets ${may2026.label}’s only`, swatch: { shape: 'dot', color: 'var(--status-near)' } },
+      { label: 'meets neither', swatch: { shape: 'dot', color: 'var(--status-misses)' } },
+      { label: 'hollow: not in soundcalc’s summary', swatch: { shape: 'ring', color: 'var(--muted-foreground)' } },
+    ],
+    notes: ['Expected final proof size on a logarithmic axis (1 KiB = 1024 bytes); security is the weakest circuit’s.'],
+    fileName: `soundcalc-overview-${source.commit.slice(0, 7)}`,
+  }
 }
 
 /** Always visible, so the marks don't depend on hovering (touch, keyboard). */

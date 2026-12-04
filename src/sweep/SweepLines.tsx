@@ -113,7 +113,7 @@ export function SweepLines({
       className="w-full rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {width > 0 && (
-        <svg width={width} height={height} onPointerMove={onPointerMove} aria-hidden>
+        <svg width={width} height={height} onPointerMove={onPointerMove} aria-hidden data-chart="sweep">
           <Group left={MARGIN.left} top={MARGIN.top}>
             {/* ---- Security ---- */}
             <text y={-6} className="fill-muted-foreground text-[11px]">
@@ -192,7 +192,7 @@ export function SweepLines({
 
             {/* ---- Cursor, across both panels ---- */}
             {cursorRow && (
-              <g className="pointer-events-none">
+              <g className="pointer-events-none" data-export="skip">
                 <line
                   x1={at(cursorRow)}
                   x2={at(cursorRow)}

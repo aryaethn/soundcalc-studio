@@ -44,6 +44,7 @@ type Bridge = {
   worstCaseAt: PyCallable
   prepareSweep: PyCallable
   sweepBatch: PyCallable
+  reportMarkdown: PyCallable
 }
 
 function sendStatus(status: EngineStatus) {
@@ -77,6 +78,7 @@ async function boot(): Promise<Bridge> {
     worstCaseAt: pyodide.globals.get('worst_case_at'),
     prepareSweep: pyodide.globals.get('prepare_sweep'),
     sweepBatch: pyodide.globals.get('sweep_batch'),
+    reportMarkdown: pyodide.globals.get('report_markdown'),
   }
   sendStatus({ stage: 'ready', source, bootMs: Math.round(performance.now() - started) })
   return bridge
@@ -132,6 +134,8 @@ async function handle(bridge: Bridge, id: number, request: EngineRequest): Promi
       return bridge.presetToml(request.presetId) as ResponseMap['presetToml']
     case 'computeToml':
       return JSON.parse(bridge.computeToml(request.toml) as string) as ResponseMap['computeToml']
+    case 'report':
+      return bridge.reportMarkdown(request.toml) as ResponseMap['report']
     case 'worstCase': {
       const count = bridge.prepareWorstCase(request.toml) as number
       const circuits: WorstCaseCircuit[] = []

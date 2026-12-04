@@ -9,20 +9,14 @@
 import type { KeyboardEvent } from 'react'
 import { AxisBottom, AxisLeft } from '@visx/axis'
 import { Group } from '@visx/group'
-import { scaleBand, scaleLinear } from '@visx/scale'
+import { scaleBand } from '@visx/scale'
 import { useTheme } from '@/app/theme'
 import { useElementWidth } from '@/components/useElementWidth'
 import { formatAxisValue, type SweepField, type SweepRow } from './model'
 import { axisStyle, type ChartProps } from './chart'
-
-export type HeatMetric = 'security' | 'size'
+import { type HeatMetric, type HeatScale, heatScale } from './heat-colors'
 
 const MARGIN = { top: 8, right: 16, bottom: 44, left: 64 }
-
-const PALETTE = {
-  light: { below: '#c2410c', mid: '#f5f5f4', above: '#1d4ed8', small: '#ede9fe', large: '#5b21b6', none: '#e7e5e4' },
-  dark: { below: '#fb923c', mid: '#292524', above: '#60a5fa', small: '#2e1065', large: '#c4b5fd', none: '#1c1917' },
-}
 
 export function SweepHeatmap({
   rows,
@@ -40,7 +34,7 @@ export function SweepHeatmap({
   label,
 }: Omit<ChartProps, 'isFinal'> & { yField: SweepField; xs: number[]; ys: number[]; metric: HeatMetric }) {
   const [measure, width] = useElementWidth<HTMLDivElement>()
-  const colors = PALETTE[useTheme()]
+  const theme = useTheme()
   const nx = xs.length
   const plotW = Math.max(width - MARGIN.left - MARGIN.right, 0)
   const plotH = Math.min(440, Math.max(180, ys.length * 26))
@@ -53,18 +47,13 @@ export function SweepHeatmap({
 
   const bits = rows.map((r) => r.bits).filter((v): v is number => v !== null)
   const sizes = rows.map((r) => r.size).filter((v): v is number => v !== null)
-  const security = scaleLinear({
-    domain: [Math.min(target - 1, ...bits), target, Math.max(target + 1, ...bits)],
-    range: [colors.below, colors.mid, colors.above],
-  })
-  const size = scaleLinear({
-    domain: [Math.min(...sizes), Math.max(...sizes) || 1],
-    range: [colors.small, colors.large],
-  })
-  const fill = (r: SweepRow) => {
-    if (metric === 'security') return r.bits === null ? colors.none : security(r.bits)
-    return r.size === null ? colors.none : size(r.size)
+  // Both themes' colors: the screen uses the current one; an export can ask
+  // for the other (data-export-fill-*), see src/export/chart-export.ts.
+  const scales = {
+    light: heatScale('light', metric, { target, bits, sizes }),
+    dark: heatScale('dark', metric, { target, bits, sizes }),
   }
+  const valueOf = (r: SweepRow) => (metric === 'security' ? r.bits : r.size)
   const valueText = (r: SweepRow) => (metric === 'security' ? r.bits : r.size)
 
   // ---- Target contour: edges between a cell that meets and one that doesn't ----
@@ -121,11 +110,19 @@ export function SweepHeatmap({
       className="w-full rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {width > 0 && (
-        <svg width={width} height={plotH + MARGIN.top + MARGIN.bottom} aria-hidden>
+        <svg width={width} height={plotH + MARGIN.top + MARGIN.bottom} aria-hidden data-chart="sweep">
           <Group left={MARGIN.left} top={MARGIN.top}>
             {rows.map((r) => (
               <g key={r.index} onPointerEnter={() => setCursor(r.index)} onClick={() => setCursor(r.index)}>
-                <rect x={x(r.x)} y={y(r.y!)} width={cellW} height={cellH} fill={fill(r)} />
+                <rect
+                  x={x(r.x)}
+                  y={y(r.y!)}
+                  width={cellW}
+                  height={cellH}
+                  fill={scales[theme].color(valueOf(r))}
+                  data-export-fill-light={scales.light.color(valueOf(r))}
+                  data-export-fill-dark={scales.dark.color(valueOf(r))}
+                />
                 {r.error && (
                   <text
                     x={x(r.x)! + cellW / 2}
@@ -173,6 +170,7 @@ export function SweepHeatmap({
             ))}
             {cursorRow && (
               <rect
+                data-export="skip"
                 x={x(cursorRow.x)! - 1.5}
                 y={y(cursorRow.y!)! - 1.5}
                 width={cellW + 3}
@@ -205,25 +203,14 @@ export function SweepHeatmap({
           </Group>
         </svg>
       )}
-      <ColorLegend metric={metric} target={target} security={security} size={size} />
+      <ColorLegend metric={metric} target={target} scale={scales[theme]} />
     </div>
   )
 }
 
-function ColorLegend({
-  metric,
-  target,
-  security,
-  size,
-}: {
-  metric: HeatMetric
-  target: number
-  security: ReturnType<typeof scaleLinear<string>>
-  size: ReturnType<typeof scaleLinear<string>>
-}) {
-  const scale = metric === 'security' ? security : size
-  const [lo, hi] = [scale.domain()[0], scale.domain().at(-1)!]
-  const stops = Array.from({ length: 11 }, (_, i) => scale(lo + ((hi - lo) * i) / 10))
+function ColorLegend({ metric, target, scale }: { metric: HeatMetric; target: number; scale: HeatScale }) {
+  const [lo, hi] = scale.domain
+  const stops = scale.stops(11)
   return (
     <div className="mt-1 flex items-center gap-2 pl-16 text-[10px] text-muted-foreground" aria-hidden>
       <span className="tabular-nums">{lo}</span>

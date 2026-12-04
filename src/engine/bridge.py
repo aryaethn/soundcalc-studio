@@ -21,6 +21,7 @@ from soundcalc.report_md import (
     _SUMMARY_MAX_EXPECTED_PROOF_SIZE_KIB,
     _SUMMARY_MIN_SECURITY_BITS,
     _best_security_across_circuits,
+    _build_zkvm_report,
     _collect_zkvm_summary,
     _is_shown_in_summary,
 )
@@ -144,6 +145,21 @@ def _compute_file(toml_path: Path) -> str:
         {"name": vm.get_name(), "version": vm.version, "verdict": verdict, "circuits": circuits},
         allow_nan=False,
     )
+
+
+# ---- soundcalc's own markdown report ----
+
+REPORT_PATH = Path("/tmp/studio_report.toml")
+
+
+def report_markdown(text: str) -> str:
+    """The report soundcalc's main.py writes to reports/<zkvm>.md, for this
+    scenario: same function, same arguments (every circuit inlined when
+    there are several). Slow like the worst case: it includes worst-case
+    sizes."""
+    REPORT_PATH.write_text(text)
+    vm = zkVM.load_from_toml(REPORT_PATH)
+    return _build_zkvm_report(vm, multi_circuit=len(vm.get_circuits()) > 1)
 
 
 # ---- Worst-case proof size (slow: up to ~440 ms for all of ZisK) ----

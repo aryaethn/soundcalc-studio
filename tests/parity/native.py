@@ -26,6 +26,8 @@ import contract  # noqa: E402  (tests/parity/contract.py)
 
 soundcalc_root, bridge_path, cases_path, sweeps_path, imports_dir = sys.argv[1:6]
 sys.path.insert(0, soundcalc_root)
+from soundcalc import report_md  # noqa: E402
+from soundcalc.zkvms.zkvm import zkVM  # noqa: E402
 bridge = {}
 exec(Path(bridge_path).read_text(), bridge)
 
@@ -65,6 +67,24 @@ def apply(config: dict, overrides: dict) -> None:
 
 
 out = {}
+reports = {}
+
+
+def native_report(text: str) -> str:
+    """soundcalc's report, as its main.py builds it, called directly (not
+    through the bridge), so the comparison also checks the bridge's path."""
+    path = Path(soundcalc_root) / "_parity_report.toml"
+    path.write_text(text)
+    vm = zkVM.load_from_toml(path)
+    return report_md._build_zkvm_report(vm, multi_circuit=len(vm.get_circuits()) > 1)
+
+
+def run_with_report(key: str, text: str) -> None:
+    out[key] = run(text)
+    if "error" not in out[key]:
+        reports[key] = native_report(text)
+
+
 def base_text(base_id: str) -> str:
     """A preset's TOML, or for "file:<name>" a file in import-cases/ (a stand-in for a team's own TOML)."""
     if base_id.startswith("file:"):
@@ -73,14 +93,14 @@ def base_text(base_id: str) -> str:
 
 
 for preset in json.loads(bridge["list_presets"]()):
-    out[f"preset:{preset['id']}"] = run(bridge["preset_toml"](preset["id"]))
+    run_with_report(f"preset:{preset['id']}", bridge["preset_toml"](preset["id"]))
 for path in sorted(Path(imports_dir).glob("*.toml")):
-    out[f"file:{path.stem}"] = run(path.read_text())
+    run_with_report(f"file:{path.stem}", path.read_text())
 
 for name, (preset_id, overrides) in json.loads(Path(cases_path).read_text()).items():
     config = tomllib.loads(base_text(preset_id))
     apply(config, overrides)
-    out[f"edit:{name}"] = run(tomli_w.dumps(config))
+    run_with_report(f"edit:{name}", tomli_w.dumps(config))
 
 def edited(preset_id: str, overrides: dict) -> dict:
     config = tomllib.loads(base_text(preset_id))
@@ -123,6 +143,7 @@ print(
             "cases": out,
             "overview": json.loads(bridge["overview"]()),
             "sweeps": sweeps,
+            "reports": reports,
             "contract": contract.collect(soundcalc_root),
         }
     )

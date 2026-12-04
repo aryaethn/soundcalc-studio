@@ -3,8 +3,8 @@
  * put the content in a Blob, give it a temporary object URL, and click an
  * <a download> link pointing at it, the standard way to do it.
  */
-export function downloadFile(content: string, fileName: string, type: string) {
-  const url = URL.createObjectURL(new Blob([content], { type }))
+export function downloadFile(content: string | Blob, fileName: string, type: string) {
+  const url = URL.createObjectURL(typeof content === 'string' ? new Blob([content], { type }) : content)
   const a = document.createElement('a')
   a.href = url
   a.download = fileName

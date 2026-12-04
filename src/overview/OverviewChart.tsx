@@ -88,7 +88,14 @@ export function OverviewChart({ onOpen }: { onOpen: (presetId: string) => void }
     // below would jump up for a moment, then back down once it's measured.
     <div ref={measure} className="w-full" style={{ height: HEIGHT }}>
       {width > 0 && (
-        <svg width={width} height={HEIGHT} role="group" aria-labelledby="chart-title" aria-describedby="chart-desc">
+        <svg
+          width={width}
+          height={HEIGHT}
+          role="group"
+          aria-labelledby="chart-title"
+          aria-describedby="chart-desc"
+          data-chart="overview"
+        >
           <Group left={MARGIN.left} top={MARGIN.top}>
             {/* Target regions: May 2026's, then the end of 2026's inside it. */}
             <TargetRegion
@@ -182,6 +189,7 @@ export function OverviewChart({ onOpen }: { onOpen: (presetId: string) => void }
                 >
                   {/* A focus ring, shown for keyboard focus only. */}
                   <circle
+                    data-export="skip"
                     cx={cx}
                     cy={cy}
                     r={DOT + 4}

@@ -37,7 +37,7 @@ import {
   zipPath,
 } from './native.ts'
 
-const { cases: native, overview: nativeOverview, sweeps: nativeSweeps, contract } = runNative()
+const { cases: native, overview: nativeOverview, sweeps: nativeSweeps, reports: nativeReports, contract } = runNative()
 
 // ---- Studio side: Pyodide, as in the worker ----
 const pyodide = await loadPyodide()
@@ -47,11 +47,15 @@ pyodide.runPython(readFileSync(bridgePath, 'utf8'))
 const call = (name: string, ...args: unknown[]) => pyodide.globals.get(name)(...args)
 const presetToml = (id: string): string => call('preset_toml', id)
 
-function studioRun(toml: string): Outcome {
+// soundcalc's markdown report, as the "Report" export builds it (bridge.py).
+const studioReports: Record<string, string> = {}
+
+function studioRun(toml: string, key?: string): Outcome {
   try {
     const result = JSON.parse(call('compute_toml', toml))
     const count = call('prepare_worst_case', toml) as number
     const worstCase = Array.from({ length: count }, (_, i) => JSON.parse(call('worst_case_at', i)))
+    if (key) studioReports[key] = call('report_markdown', toml)
     return { result, worstCase }
   } catch (error) {
     return { error: String(error).trim().split('\n').at(-1)! }
@@ -60,18 +64,22 @@ function studioRun(toml: string): Outcome {
 
 const studio: Record<string, Outcome> = {}
 for (const preset of JSON.parse(call('list_presets'))) {
-  studio[`preset:${preset.id}`] = studioRun(buildScenarioToml(call('preset_toml', preset.id), {}))
+  studio[`preset:${preset.id}`] = studioRun(
+    buildScenarioToml(call('preset_toml', preset.id), {}),
+    `preset:${preset.id}`,
+  )
 }
 // Team-style files, imported as they are.
 for (const file of readdirSync(importsDir).filter((f) => f.endsWith('.toml'))) {
   studio[`file:${file.slice(0, -5)}`] = studioRun(
     buildScenarioToml(baseText(`file:${file.slice(0, -5)}`, presetToml), {}),
+    `file:${file.slice(0, -5)}`,
   )
 }
 const writerProblems: string[] = []
 for (const [name, [presetId, overrides]] of Object.entries(readEditCases())) {
   const base = baseText(presetId, presetToml)
-  studio[`edit:${name}`] = studioRun(buildScenarioToml(base, overrides))
+  studio[`edit:${name}`] = studioRun(buildScenarioToml(base, overrides), `edit:${name}`)
   // The writer (src/toml/write.ts) must edit in place: every comment kept,
   // and no line changed except the edited values' (and added keys).
   const written = writeScenarioToml(base, overrides)
@@ -196,6 +204,15 @@ for (const key of validated) {
       ? `validator rejects ${key}, which soundcalc loads: ${errors.map((e) => `line ${e.line}: ${e.message}`).join('; ')}`
       : `validator accepts ${key}, which soundcalc rejects (${(native[key] as { error: string }).error})`,
   )
+}
+
+// Reports: the export's text must equal the report soundcalc writes natively.
+const reportDiffs = Object.keys(nativeReports).filter((key) => nativeReports[key] !== studioReports[key])
+if (reportDiffs.length) {
+  failures += reportDiffs.length
+  console.log(`FAIL reports differ from native soundcalc: ${reportDiffs.join(', ')}`)
+} else {
+  console.log(`ok   reports: ${Object.keys(nativeReports).length} identical to soundcalc's own`)
 }
 
 if (writerProblems.length) {

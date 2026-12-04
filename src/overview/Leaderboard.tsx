@@ -2,7 +2,7 @@
 // judged against the EF's targets. Click a zkVM's name to open it in the
 // workbench. Column headers sort; every mark explains itself on hover.
 
-import { useState } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { Mark } from '@/workbench/StatusMark'
@@ -19,7 +19,18 @@ type SortKey =
   | 'field'
   | 'circuitCount'
   | 'inSoundcalcSummary'
-type Sort = { key: SortKey; direction: 'ascending' | 'descending' }
+export type Sort = { key: SortKey; direction: 'ascending' | 'descending' }
+
+/** soundcalc's own order (by name) to start with. */
+export const DEFAULT_SORT: Sort = { key: 'name', direction: 'ascending' }
+
+/** The rows as the table shows them: sorted, broken presets last. */
+export function sortedRows(sort: Sort): (OverviewRow | BrokenRow)[] {
+  return [
+    ...snapshot.zkvms.filter((row): row is OverviewRow => !isBroken(row)).sort((a, b) => compare(a, b, sort)),
+    ...snapshot.zkvms.filter(isBroken),
+  ]
+}
 
 const COLUMNS: { key: SortKey; label: string; hint: string; numeric?: boolean }[] = [
   { key: 'name', label: 'zkVM', hint: 'Click a name to open that zkVM in the workbench.' },
@@ -63,12 +74,22 @@ function compare(a: OverviewRow, b: OverviewRow, { key, direction }: Sort): numb
   return direction === 'ascending' ? order : -order
 }
 
-export function Leaderboard({ onOpen }: { onOpen: (presetId: string) => void }) {
-  // soundcalc's own order (by name) to start with.
-  const [sort, setSort] = useState<Sort>({ key: 'name', direction: 'ascending' })
-
-  const rows = snapshot.zkvms.filter((row): row is OverviewRow => !isBroken(row)).sort((a, b) => compare(a, b, sort))
-  const broken = snapshot.zkvms.filter(isBroken)
+/**
+ * The sort is held by the page, not here ("lifting state up"): the page's
+ * Export button needs the same order the table shows.
+ */
+export function Leaderboard({
+  onOpen,
+  sort,
+  setSort,
+}: {
+  onOpen: (presetId: string) => void
+  sort: Sort
+  setSort: Dispatch<SetStateAction<Sort>>
+}) {
+  const all = sortedRows(sort)
+  const rows = all.filter((row): row is OverviewRow => !isBroken(row))
+  const broken = all.filter(isBroken)
 
   function sortBy(key: SortKey) {
     setSort((current) =>

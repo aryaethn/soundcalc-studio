@@ -1,5 +1,5 @@
 // /share#…: a scenario from a link, read-only, with "Open a copy" to edit
-// it in the workbench, and "Export TOML". The recipient's own working
+// it in the workbench, and "Export". The recipient's own working
 // scenario is untouched unless they choose to open the copy.
 
 import { useMemo, useState } from 'react'
