@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from './fixtures.ts'
 import { circuits, expectVerdict, ok, open, parameters, picker, verdict } from './helpers.ts'
 
 const TEAM = readFileSync(path.join(import.meta.dirname, '../parity/import-cases/team-vm.toml'), 'utf8')

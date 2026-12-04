@@ -136,7 +136,7 @@ export function axisValues(field: SweepField, axis: Axis): number[] | string {
 export type Grid = { xs: number[]; ys: number[] | null; points: SweepValues[] }
 
 /** Write one axis's value into a point (a list entry changes only that entry). */
-function assign(point: SweepValues, field: SweepField, display: number) {
+export function assign(point: SweepValues, field: SweepField, display: number) {
   const value = field.spec.kind === 'blowup' ? 1 / display : display
   if (field.index === undefined) {
     point[field.param] = value

@@ -63,7 +63,7 @@ export function OverviewPage() {
           </p>
         </header>
 
-        <section aria-labelledby="chart-title" className="flex flex-col gap-2">
+        <section aria-labelledby="chart-title" data-tour="overview" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
             <div className="flex items-center gap-2">
               <h2 id="chart-title" className="text-sm font-medium">

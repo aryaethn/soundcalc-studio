@@ -7,9 +7,13 @@
 //                     the Overview's snapshot: soundcalc's summary of every
 //                     preset, computed here once so the page can show it
 //                     before the in-browser engine has started
+//   src/generated/source-lines.json
+//                     the line of every place learn mode links to in
+//                     soundcalc's code, math companion and README
+//                     (src/learn/sources.ts), at the pinned commit
 //
-// Runs before `pnpm dev` and `pnpm build`. All three are generated, so they
-// are git-ignored. Each step is skipped when its inputs haven't changed.
+// Runs before `pnpm dev` and `pnpm build`. All of these are generated, so
+// they are git-ignored. Each step is skipped when its inputs haven't changed.
 
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
@@ -26,6 +30,7 @@ const pin: Pin = JSON.parse(await readFile(path.join(root, 'soundcalc.pin.json')
 await copyPyodide()
 const soundcalcZip = await fetchSoundcalc()
 await buildOverviewSnapshot(soundcalcZip)
+await buildSourceLines(soundcalcZip)
 
 async function copyPyodide() {
   // pyodide.mjs (the loader) is bundled with the worker by Vite; these are
@@ -44,7 +49,7 @@ async function fetchSoundcalc(): Promise<string> {
   const metaPath = path.join(outDir, 'soundcalc.json')
   const zipPath = path.join(outDir, 'soundcalc.zip')
 
-  if (existsSync(metaPath)) {
+  if (existsSync(metaPath) && existsSync(docsPath())) {
     const current: Pin = JSON.parse(await readFile(metaPath, 'utf8'))
     if (current.repo === pin.repo && current.commit === pin.commit) {
       console.log(`engine: soundcalc ${pin.commit.slice(0, 7)} already prepared`)
@@ -60,10 +65,16 @@ async function fetchSoundcalc(): Promise<string> {
   // GitHub wraps everything in a "<repo>-<commit>/" folder; strip it and keep
   // only the Python package itself.
   const files: Record<string, Uint8Array> = {}
+  // Documentation, kept for the build only (never shipped): learn mode links
+  // to lines in it, found by buildSourceLines.
+  const docs: Record<string, Uint8Array> = {}
   for (const [name, data] of Object.entries(archive)) {
     const relative = name.slice(name.indexOf('/') + 1)
     if (relative.startsWith('soundcalc/') && /\.(py|toml)$/.test(relative)) files[relative] = data
+    if (relative === 'README.md' || /^math_companion\/[^/]+\.tex$/.test(relative)) docs[relative] = data
   }
+  await mkdir(path.dirname(docsPath()), { recursive: true })
+  await writeFile(docsPath(), zipSync(docs, { level: 9, mtime: new Date('2000-01-01T00:00:00Z') }))
   if (!files['soundcalc/__init__.py']) throw new Error('engine: soundcalc/__init__.py missing from download')
 
   // A fixed timestamp makes the zip byte-identical for the same commit.
@@ -113,4 +124,42 @@ async function buildOverviewSnapshot(zipPath: string) {
   console.log(
     `engine: overview snapshot of ${zkvms.length} presets in ${((performance.now() - started) / 1000).toFixed(1)} s`,
   )
+}
+
+/** The build-only copy of soundcalc's README and math companion, per commit. */
+function docsPath() {
+  return path.join(root, 'node_modules/.cache/soundcalc-studio', `docs-${pin.commit}.zip`)
+}
+
+/**
+ * Resolves every place learn mode links to (src/learn/sources.ts) to a line
+ * at the pinned commit. Fails the build when one can't be found: soundcalc
+ * renamed or moved something, and the link would point at the wrong place.
+ */
+async function buildSourceLines(zipPath: string) {
+  const { SOURCES } = await import('../src/learn/sources.ts')
+  const files = {
+    ...unzipSync(new Uint8Array(await readFile(zipPath))),
+    ...unzipSync(new Uint8Array(await readFile(docsPath()))),
+  }
+  const decoder = new TextDecoder()
+  const lines: Record<string, number> = {}
+  const missing: string[] = []
+  for (const [key, ref] of Object.entries(SOURCES)) {
+    const data = files[ref.file]
+    const index = data
+      ? decoder
+          .decode(data)
+          .split('\n')
+          .findIndex((line) => line.includes(ref.find))
+      : -1
+    if (index < 0) missing.push(`${key}: "${ref.find}" not found in ${ref.file}`)
+    else lines[key] = index + 1
+  }
+  if (missing.length) throw new Error(`engine: learn-mode links that no longer resolve:\n  ${missing.join('\n  ')}`)
+  const outPath = path.join(root, 'src/generated/source-lines.json')
+  const source = { repo: pin.repo, commit: pin.commit }
+  await mkdir(path.dirname(outPath), { recursive: true })
+  await writeFile(outPath, JSON.stringify({ source, lines }, null, 2) + '\n')
+  console.log(`engine: ${Object.keys(lines).length} learn-mode links resolved`)
 }

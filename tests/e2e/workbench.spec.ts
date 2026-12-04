@@ -2,7 +2,7 @@
 // The parity test proves the engine's numbers; these tests prove the page
 // shows them correctly and that editing works end to end.
 
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.ts'
 import { readEditCases } from '../parity/native.ts'
 import { circuits, expectVerdict, native, ok, open, parameters, picker, verdict } from './helpers.ts'
 

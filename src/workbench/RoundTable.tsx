@@ -5,10 +5,23 @@
 
 import { Fragment } from 'react'
 import type { CircuitResult } from '@/engine/protocol'
+import { RegimeTerm, Term } from '@/learn/Term'
 import type { RoundTableView } from '@/state/studio'
 import { limitingRounds, TARGET_BITS, targetStatus } from './security'
 
-export function RoundTable({ circuit, view }: { circuit: CircuitResult; view: RoundTableView }) {
+export function RoundTable({
+  circuit,
+  view,
+  explained = null,
+  onExplain,
+}: {
+  circuit: CircuitResult
+  view: RoundTableView
+  /** The round the "why this number" panel shows, if any. */
+  explained?: string | null
+  /** Each round's name becomes a button that opens (or closes) its explanation. */
+  onExplain?: (round: string | null) => void
+}) {
   const levels = circuit.securityLevels
   const regimes = Object.keys(levels)
   // Every regime has the same rounds (checked across all presets), but take
@@ -23,16 +36,30 @@ export function RoundTable({ circuit, view }: { circuit: CircuitResult; view: Ro
     return (
       <tr
         key={round}
+        data-limiting={limitsSomewhere || undefined}
         className={
           (isTotal ? 'border-t-2 border-border font-medium' : 'border-b border-border/50') +
-          (limitsSomewhere ? ' bg-muted' : '')
+          (limitsSomewhere ? ' bg-muted' : '') +
+          (explained === round ? ' outline-2 -outline-offset-2 outline-ring' : '')
         }
       >
         {/* <th> is bold by default in browsers; set the weight explicitly. */}
         <th scope="row" className={`py-1 pr-2 text-left ${isTotal ? 'font-medium' : 'font-normal'}`}>
-          <div className="max-w-[11rem] truncate" title={round}>
-            {round}
-          </div>
+          {onExplain ? (
+            <button
+              type="button"
+              aria-pressed={explained === round}
+              title="Why this number?"
+              onClick={() => onExplain(explained === round ? null : round)}
+              className="block max-w-[11rem] truncate rounded-sm text-left underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              {round}
+            </button>
+          ) : (
+            <div className="max-w-[11rem] truncate" title={round}>
+              {round}
+            </div>
+          )}
         </th>
         {regimes.map((regime) => {
           const bits = levels[regime][round] as number | undefined
@@ -73,12 +100,12 @@ export function RoundTable({ circuit, view }: { circuit: CircuitResult; view: Ro
       <thead className="sticky -top-4 bg-background text-xs text-muted-foreground">
         <tr className="border-b border-border">
           <th scope="col" className="py-1 text-left font-medium">
-            Round
+            <Term id="rbr">Round</Term>
           </th>
           {regimes.map((regime) => (
             <Fragment key={regime}>
               <th scope="col" className="py-1 pr-4 text-right font-medium">
-                {regime}
+                <RegimeTerm regime={regime} />
               </th>
               {view === 'numbers' && (
                 <th scope="col" className="py-1 text-right font-medium">

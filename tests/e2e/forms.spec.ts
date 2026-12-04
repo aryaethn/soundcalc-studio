@@ -2,7 +2,7 @@
 // a user, and the result must equal native soundcalc on the same edit
 // (tests/parity/edit-cases.json).
 
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from './fixtures.ts'
 import { circuits, expectVerdict, nativeSweep, ok, open, parameters, picker, verdict } from './helpers.ts'
 
 async function openCircuit(page: Page, presetId: string, circuit: string) {

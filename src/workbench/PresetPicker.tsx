@@ -17,7 +17,7 @@ export function PresetPicker() {
   const imports = bases?.filter((b) => b.imported) ?? []
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-1" data-tour="zkvm-picker">
       <label className="flex items-center gap-2 text-sm">
         zkVM
         <select

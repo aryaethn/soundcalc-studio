@@ -71,8 +71,16 @@ const sweepRoute = createRoute({
   pendingComponent: loading,
 })
 
+// Learn mode: the tour, the glossary and the papers (decision 30h).
+const learnRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/learn',
+  component: lazyRouteComponent(() => import('@/learn/LearnPage'), 'LearnPage'),
+})
+
 const routeTree = rootRoute.addChildren([
   overviewRoute,
+  learnRoute,
   workbenchRoute,
   scenariosRoute,
   compareRoute,

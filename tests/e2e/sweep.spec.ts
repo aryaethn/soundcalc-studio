@@ -1,7 +1,7 @@
 // Sweeps: numbers against native soundcalc (each point a full native
 // computation), keyboard use of the charts, cancel, and the frontier.
 
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from './fixtures.ts'
 import { nativeSweep, type NativeSweepPoint, open, picker, verdict } from './helpers.ts'
 
 const chart = (page: Page) => page.getByRole('group', { name: /^Sweep chart/ })

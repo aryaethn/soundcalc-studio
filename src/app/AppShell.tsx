@@ -3,6 +3,7 @@
 // middle row scrolls inside it.
 
 import { Link, Outlet } from '@tanstack/react-router'
+import { TourHost } from '@/learn/tour/TourHost'
 import type { EngineStatus } from '@/engine/protocol'
 import { useEngineStatus, useSizeEngineStatus } from '@/engine/queries'
 import { ThemeSwitch } from './ThemeSwitch'
@@ -45,6 +46,13 @@ export function AppShell() {
           >
             Sweep
           </Link>
+          <Link
+            to="/learn"
+            data-tour="learn-link"
+            className="text-muted-foreground hover:text-foreground data-[status=active]:text-foreground"
+          >
+            Learn
+          </Link>
         </nav>
         <div className="ml-auto">
           <ThemeSwitch />
@@ -58,6 +66,7 @@ export function AppShell() {
       <main className="min-h-0 overflow-auto lg:overflow-hidden">
         <Outlet />
       </main>
+      <TourHost />
 
       <EngineFooter />
     </div>

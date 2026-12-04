@@ -2,7 +2,7 @@
 // against native soundcalc.
 
 import { readFile, writeFile } from 'node:fs/promises'
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from './fixtures.ts'
 import { editZiskMain, ok, open } from './helpers.ts'
 
 const mainEdit = { num_queries: 180, grinding_query_phase: 20 }

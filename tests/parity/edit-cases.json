@@ -155,5 +155,13 @@
         "lookups/range/grinding_bits_lookup": 8
       }
     }
+  ],
+  "stir-double-final-queries": [
+    "dummy_stir",
+    {
+      "main": {
+        "num_queries": [55, 31, 22, 34]
+      }
+    }
   ]
 }

@@ -1,6 +1,8 @@
 // Right pane: the selected circuit's totals, size and per-round table.
 
+import { lazy, Suspense } from 'react'
 import { SegmentedSwitch } from '@/components/SegmentedSwitch'
+import { useExplained } from '@/learn/explained'
 import { useEngineStatus } from '@/engine/queries'
 import { ExportTableButton } from '@/export/ExportTableButton'
 import { slug } from '@/lib/slug'
@@ -8,6 +10,8 @@ import { useScenario, useScenarioResult } from '@/state/scenario-context'
 import { useStudio } from '@/state/studio'
 import { RoundTable } from './RoundTable'
 import { roundTables } from './round-table-export'
+
+const WhyPanel = lazy(() => import('@/learn/WhyPanel').then((m) => ({ default: m.WhyPanel })))
 import { WorstCaseSize } from './WorstCaseSize'
 import { staleClass } from './stale'
 
@@ -18,12 +22,21 @@ export function ResultsPane() {
   // Same query key as the circuit list, so this reads the same cached result.
   const shown = useScenarioResult()
   const status = useEngineStatus()
+  const explained = useExplained()
+  const explain = useExplained((s) => s.explain)
   const commit = status.stage === 'ready' ? status.source.commit : null
 
   const data = 'data' in shown ? shown.data : undefined
   const circuit = data?.circuits.find((c) => c.name === selectedCircuit)
   if (!circuit) return <p className="text-sm text-muted-foreground">Select a circuit.</p>
 
+  // Only for this circuit, and only a round it has (an edit can remove one).
+  const explainedRound =
+    explained.circuit === circuit.name &&
+    explained.round !== null &&
+    explained.round in Object.values(circuit.securityLevels)[0]
+      ? explained.round
+      : null
   const totals = Object.entries(circuit.securityLevels).map(([regime, rounds]) => `${regime} ${rounds.total}`)
   const expected = circuit.expectedProofSizeKib === null ? 'TODO' : `${circuit.expectedProofSizeKib} KiB`
 
@@ -83,7 +96,20 @@ export function ResultsPane() {
             </span>
           </p>
         )}
-        <RoundTable circuit={circuit} view={view} />
+        <p className="mt-2 text-xs text-muted-foreground">Select a round to see why it has these bits.</p>
+        {explainedRound && (
+          <Suspense fallback={null}>
+            <WhyPanel circuit={circuit} round={explainedRound} onClose={() => explain(circuit.name, null)} />
+          </Suspense>
+        )}
+        <div data-tour="round-table">
+          <RoundTable
+            circuit={circuit}
+            view={view}
+            explained={explainedRound}
+            onExplain={(round) => explain(circuit.name, round)}
+          />
+        </div>
       </div>
     </>
   )

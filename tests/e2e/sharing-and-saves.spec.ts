@@ -1,7 +1,7 @@
 // Share links (read-only view, "Open a copy"), autosave, and backup files.
 
 import { readFile } from 'node:fs/promises'
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from './fixtures.ts'
 import { readEditCases } from '../parity/native.ts'
 import { circuits, editZiskMain, expectVerdict, ok, open, parameters, verdict } from './helpers.ts'
 

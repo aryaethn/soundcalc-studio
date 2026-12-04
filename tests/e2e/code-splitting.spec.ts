@@ -4,7 +4,7 @@
 // load. They run against the production build (file names are hashed, so
 // they match on the readable part).
 
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from './fixtures.ts'
 import { editZiskMain, open } from './helpers.ts'
 
 const DEFERRED = [
@@ -32,6 +32,11 @@ const DEFERRED = [
   // Table and chart exports: the menus, the writers and the chart exporter.
   /ExportTablePanel-/,
   /ExportChartPanel-/,
+  // Learn mode: the page, the panel, the tour and the glossary popups.
+  /LearnPage-/,
+  /WhyPanel-/,
+  /Tour-/,
+  /TermPanel-/,
 ]
 
 function recordScripts(page: Page): string[] {

@@ -140,3 +140,10 @@
     @apply font-sans;
   }
 }
+
+/* The guided tour outlines the element a step is about (src/learn/tour). */
+[data-tour-highlight] {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+  border-radius: 6px;
+}

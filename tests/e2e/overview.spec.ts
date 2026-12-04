@@ -1,7 +1,7 @@
 // The overview: its numbers come from the build-time snapshot, so they must
 // equal native soundcalc's summary, and must appear without the engine.
 
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from './fixtures.ts'
 import type { NativeOverviewRow } from '../parity/native.ts'
 import { editZiskMain, expectVerdict, nativeOverview, ok, open, picker, verdict } from './helpers.ts'
 

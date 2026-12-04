@@ -24,10 +24,10 @@ export function ScenarioPanes() {
   useSelectWeakestOnOpen()
   return (
     <div className={`lg:grid lg:min-h-0 lg:flex-1 ${gridColumns[view]}`}>
-      <section aria-label="Circuits" className={`${pane} border-b lg:border-r lg:border-b-0`}>
+      <section aria-label="Circuits" data-tour="circuits" className={`${pane} border-b lg:border-r lg:border-b-0`}>
         <CircuitList />
       </section>
-      <section aria-label="Parameters" className={`${pane} border-b lg:border-b-0`}>
+      <section aria-label="Parameters" data-tour="parameters" className={`${pane} border-b lg:border-b-0`}>
         <ParameterForm />
       </section>
       <section aria-label="Results" className={`${pane} lg:border-l`}>

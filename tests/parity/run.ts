@@ -21,8 +21,10 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { loadPyodide } from 'pyodide'
-import { buildScenarioToml, sweepPointBuilder } from '../../src/state/scenario.ts'
+import { buildScenarioToml, parseToml, sweepPointBuilder } from '../../src/state/scenario.ts'
 import { validateToml } from '../../src/imports/validate.ts'
+import { explainRound } from '../../src/learn/rounds.ts'
+import type { TomlTable } from 'smol-toml'
 import { writeScenarioToml } from '../../src/toml/write.ts'
 import { FAMILIES, FIELDS, LOOKUP_FIELDS, LOOKUP_REQUIRED, TABLES } from '../../src/workbench/families.ts'
 import {
@@ -213,6 +215,32 @@ if (reportDiffs.length) {
   console.log(`FAIL reports differ from native soundcalc: ${reportDiffs.join(', ')}`)
 } else {
   console.log(`ok   reports: ${Object.keys(nativeReports).length} identical to soundcalc's own`)
+}
+
+// Learn mode: every round any preset or edit case produces has an
+// explanation (src/learn/rounds.ts), so a round soundcalc adds can't go
+// unexplained.
+const unexplained = new Set<string>()
+for (const [key, outcome] of Object.entries(native)) {
+  if ('error' in outcome || key.startsWith('edit:')) continue
+  const text = key.startsWith('file:') ? baseText(key, presetToml) : presetToml(key.slice('preset:'.length))
+  const sections = (parseToml(text).circuits ?? []) as TomlTable[]
+  for (const circuit of outcome.result.circuits) {
+    const section = sections.find((c) => c.name === circuit.name)!
+    const lookups = ((section.lookups ?? []) as TomlTable[]).map((l) => String(l.name))
+    for (const rounds of Object.values(circuit.securityLevels)) {
+      for (const label of Object.keys(rounds)) {
+        if (!explainRound(String(section.protocol_family), label, lookups))
+          unexplained.add(`${section.protocol_family} "${label}"`)
+      }
+    }
+  }
+}
+if (unexplained.size) {
+  failures += unexplained.size
+  console.log(`FAIL rounds without an explanation: ${[...unexplained].join(', ')}`)
+} else {
+  console.log('ok   learn mode: every round of every preset has an explanation')
 }
 
 if (writerProblems.length) {

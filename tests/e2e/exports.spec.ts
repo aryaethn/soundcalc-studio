@@ -2,7 +2,7 @@
 // menu, download, read the file. Numbers must be native soundcalc's.
 
 import { readFile } from 'node:fs/promises'
-import { expect, type Page, test, type TestInfo } from '@playwright/test'
+import { expect, type Page, test, type TestInfo } from './fixtures.ts'
 import {
   circuits,
   editZiskMain,
