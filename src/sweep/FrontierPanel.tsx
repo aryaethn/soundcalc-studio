@@ -47,7 +47,7 @@ export function FrontierPanel({
   const bestOverall = frontier.at(-1)
 
   return (
-    <section aria-labelledby="frontier-title" className="flex flex-col gap-3 rounded-lg border border-border p-3">
+    <section aria-labelledby="frontier-title" className="flex flex-col gap-3 rounded-lg bg-muted/50 p-3">
       <div className="flex items-center justify-between gap-2">
         <h2 id="frontier-title" className="text-sm font-medium">
           Frontier
@@ -57,7 +57,7 @@ export function FrontierPanel({
           <select
             value={target}
             onChange={(e) => setTarget(Number(e.target.value))}
-            className="rounded-md border border-input bg-background px-1.5 py-0.5 text-xs text-foreground"
+            className="rounded-md border border-input bg-card transition-colors duration-150 hover:border-foreground/30 px-1.5 py-0.5 text-xs text-foreground"
           >
             <option value={TARGETS.end2026.bits}>{TARGETS.end2026.bits} bits</option>
             <option value={TARGETS.may2026.bits}>{TARGETS.may2026.bits} bits</option>

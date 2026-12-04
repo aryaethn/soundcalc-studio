@@ -27,7 +27,7 @@ export function SaveAsPanel({ suggestedName, onSave }: { suggestedName: string; 
             autoFocus
             onFocus={(e) => e.currentTarget.select()}
             maxLength={120}
-            className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-sm text-foreground"
+            className="mt-1 w-full rounded-md border border-input bg-card transition-colors duration-150 hover:border-foreground/30 px-2 py-1 text-sm text-foreground"
           />
         </label>
         <Button type="submit" size="sm" disabled={!trimmed} className="self-end">

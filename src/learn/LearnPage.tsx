@@ -25,9 +25,9 @@ export function LearnPage() {
 
   return (
     <div className="h-full overflow-auto">
-      <div className="mx-auto flex max-w-3xl flex-col gap-8 p-6">
+      <div className="mx-auto flex max-w-3xl flex-col gap-10 px-6 py-8">
         <header className="flex flex-col gap-2">
-          <h1 className="text-xl font-semibold">Learn</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Learn</h1>
           <p className="text-sm text-muted-foreground">
             How soundcalc measures a zkVM’s security, in plain words, with links to the exact code and papers behind
             every number.

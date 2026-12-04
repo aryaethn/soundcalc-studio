@@ -5,6 +5,7 @@
 
 import { Fragment } from 'react'
 import type { CircuitResult } from '@/engine/protocol'
+import { Flash } from '@/components/Flash'
 import { RegimeTerm, Term } from '@/learn/Term'
 import type { RoundTableView } from '@/state/studio'
 import { limitingRounds, TARGET_BITS, targetStatus } from './security'
@@ -69,7 +70,7 @@ export function RoundTable({
               <td
                 className={`py-1 text-right font-mono whitespace-nowrap tabular-nums ${isLimiting ? 'font-semibold' : ''}`}
               >
-                {bits ?? '–'}
+                <Flash value={bits}>{bits ?? '–'}</Flash>
                 {/* Fixed-width slot so numbers stay right-aligned whether or not the marker is there. */}
                 <span aria-hidden className="inline-block w-4 text-center text-xs">
                   {isLimiting ? '◀' : ''}

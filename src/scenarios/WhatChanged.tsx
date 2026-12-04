@@ -111,11 +111,7 @@ export function WhatChanged({ reference, other }: { reference: ColumnData; other
   }
 
   return (
-    <div
-      role="group"
-      aria-label={`What changed: ${other.column.title}`}
-      className="rounded-lg border border-border p-3"
-    >
+    <div role="group" aria-label={`What changed: ${other.column.title}`} className="rounded-lg bg-muted/50 p-3">
       <h3 className="mb-1 text-sm font-medium">
         {other.column.title} <span className="font-normal text-muted-foreground">vs {reference.column.title}</span>
       </h3>

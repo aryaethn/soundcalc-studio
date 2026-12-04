@@ -131,3 +131,17 @@ test('the chart has a dot for every zkVM; a dot opens it from the keyboard', asy
   await expect(page).toHaveURL(/\/workbench$/)
   await expect(picker(page)).toHaveValue('venus')
 })
+
+test('the page itself never scrolls: only its own areas do, under a fixed header and footer', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  for (const path of ['./', './workbench', './learn', './scenarios', './compare', './sweep']) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1 }).or(page.getByRole('combobox', { name: 'zkVM' }))).toBeVisible()
+    const height = await page.evaluate(
+      () =>
+        (globalThis as unknown as { document: { scrollingElement: { scrollHeight: number } } }).document
+          .scrollingElement.scrollHeight,
+    )
+    expect(height, path).toBe(900)
+  }
+})

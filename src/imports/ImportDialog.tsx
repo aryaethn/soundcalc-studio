@@ -143,7 +143,7 @@ export function ImportDialog({
             rows={14}
             placeholder={'[zkevm]\nname = "My zkVM"\n…'}
             aria-describedby={problems.length ? 'import-problems' : undefined}
-            className="min-h-32 resize-y rounded-md border border-input bg-background p-2 font-mono text-xs"
+            className="min-h-32 resize-y rounded-md border border-input bg-card transition-colors duration-150 hover:border-foreground/30 p-2 font-mono text-xs"
           />
         </label>
 

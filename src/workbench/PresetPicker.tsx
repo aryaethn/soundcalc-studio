@@ -18,10 +18,10 @@ export function PresetPicker() {
 
   return (
     <div className="flex items-center gap-1" data-tour="zkvm-picker">
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex items-center gap-2 text-sm text-muted-foreground">
         zkVM
         <select
-          className="max-w-64 rounded-md border border-input bg-background px-2 py-1"
+          className="h-8 max-w-64 rounded-md border border-input bg-card px-2 text-sm font-medium transition-colors duration-150 hover:border-foreground/30"
           value={presetId}
           onChange={(event) => selectPreset(event.target.value)}
           disabled={!presets}

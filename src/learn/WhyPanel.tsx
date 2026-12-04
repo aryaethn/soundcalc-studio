@@ -45,7 +45,7 @@ export function WhyPanel({ circuit, round, onClose }: { circuit: CircuitResult; 
       id="why-panel"
       aria-labelledby="why-title"
       data-tour="why-panel"
-      className="mt-3 flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-3 text-sm"
+      className="mt-3 flex flex-col gap-3 rounded-r-lg border-l-2 border-primary bg-muted/50 py-3 pr-3 pl-4 text-sm"
     >
       <div className="flex items-start justify-between gap-2">
         <div>

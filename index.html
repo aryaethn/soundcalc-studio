@@ -1,23 +1,24 @@
 <!doctype html>
-<html lang="en" class="dark" style="color-scheme: dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!-- Installable as an app (decision 32d); the icons are also used on phones. -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
-    <meta name="theme-color" content="#0a0a0a" />
+    <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0d1017" media="(prefers-color-scheme: dark)" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>soundcalc Studio</title>
     <script>
-      // Apply the saved theme before the first paint, so a light-theme user
-      // never sees a dark flash while the app loads. Dark is the default
-      // (set on <html> above). Same key as src/app/theme.ts.
+      // Apply the theme before the first paint, so nobody sees a flash of
+      // the other one while the app loads: the saved choice, else the
+      // system setting. Same key and logic as src/app/theme.ts.
       try {
-        if (localStorage.getItem('soundcalc-studio:theme') === 'light') {
-          document.documentElement.classList.remove('dark')
-          document.documentElement.style.colorScheme = 'light'
-        }
+        var saved = localStorage.getItem('soundcalc-studio:theme')
+        var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
+        document.documentElement.classList.toggle('dark', dark)
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
       } catch {}
     </script>
   </head>

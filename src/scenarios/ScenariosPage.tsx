@@ -48,10 +48,10 @@ export function ScenariosPage() {
 
   return (
     <div className="h-full overflow-auto">
-      <div className="mx-auto flex max-w-6xl flex-col gap-4 p-6">
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-8">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <h1 className="text-xl font-semibold">Saved scenarios</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">Saved scenarios</h1>
             <p className="text-sm text-muted-foreground">
               Kept in this browser. Use Backup in the workbench to keep a copy as a file.
             </p>
@@ -76,10 +76,10 @@ export function ScenariosPage() {
             , use Save to keep the current zkVM and its edits here.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-border">
+          <div className="overflow-x-auto border-y border-border">
             <table className="w-full text-sm">
               <caption className="sr-only">Saved scenarios. Select two to {MAX_COLUMNS} to compare them.</caption>
-              <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
+              <thead className="border-b border-border text-left text-xs text-muted-foreground">
                 <tr>
                   <th scope="col" className="w-10 px-3 py-2">
                     <span className="sr-only">Select</span>
@@ -282,7 +282,7 @@ function RenameField({ name, onDone }: { name: string; onDone: (name: string | n
       }}
       aria-label={`New name for ${name}`}
       maxLength={120}
-      className="w-full rounded-md border border-input bg-background px-2 py-0.5 text-sm font-medium"
+      className="w-full rounded-md border border-input bg-card transition-colors duration-150 hover:border-foreground/30 px-2 py-0.5 text-sm font-medium"
     />
   )
 }

@@ -206,9 +206,10 @@ function Control({ id, spec, value, onCommit, describedBy }: ControlProps) {
   )
 }
 
-const selectClass = 'rounded-md border border-input bg-background px-2 py-1 font-mono text-sm tabular-nums'
+const selectClass =
+  'rounded-md border border-input bg-card transition-colors duration-150 hover:border-foreground/30 px-2 py-1 font-mono text-sm tabular-nums'
 const inputClass =
-  'rounded-md border border-input bg-background px-2 py-1 text-right font-mono text-sm tabular-nums aria-invalid:border-destructive'
+  'rounded-md border border-input bg-card transition-colors duration-150 hover:border-foreground/30 px-2 py-1 text-right font-mono text-sm tabular-nums aria-invalid:border-destructive'
 
 export function NumberControl({
   id,

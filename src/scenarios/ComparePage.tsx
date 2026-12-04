@@ -42,10 +42,10 @@ export function ComparePage() {
 
   return (
     <div className="h-full overflow-auto">
-      <div className="flex flex-col gap-4 p-6">
+      <div className="flex flex-col gap-6 px-6 py-8">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <h1 className="text-xl font-semibold">Compare</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">Compare</h1>
             <p className="text-sm text-muted-foreground">
               Up to {MAX_COLUMNS} scenarios. The first column is the reference; the others show differences from it.
             </p>
@@ -200,7 +200,7 @@ function AddColumn({ refs, onAdd }: { refs: ColumnRef[]; onAdd: (ref: ColumnRef)
           const ref = parseColumns(e.target.value)[0]
           if (ref) onAdd(ref)
         }}
-        className="rounded-md border border-input bg-background px-2 py-1 text-sm"
+        className="rounded-md border border-input bg-card transition-colors duration-150 hover:border-foreground/30 px-2 py-1 text-sm"
       >
         <option value="" disabled>
           {full ? `${MAX_COLUMNS} columns at most` : 'Choose…'}
@@ -279,7 +279,7 @@ function CompareTable({
   const shownCircuits = allCircuits ? circuitNames : circuitNames.filter(differs)
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="overflow-x-auto border-y border-border">
       <table className="w-full table-fixed text-sm">
         <caption className="sr-only">Comparison of {data.length} scenarios. The first column is the reference.</caption>
         <colgroup>
@@ -288,7 +288,7 @@ function CompareTable({
             <col key={d.column.key} />
           ))}
         </colgroup>
-        <thead className="bg-muted/50 align-top">
+        <thead className="border-b border-border align-top">
           <tr>
             <td />
             {data.map((d, i) => (

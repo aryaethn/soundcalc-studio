@@ -3,6 +3,7 @@
 
 import { useMemo } from 'react'
 import { usePresets } from '@/engine/queries'
+import { snapshot } from '@/overview/snapshot'
 import { findImport, isImportId, useImports } from './store'
 
 export type BaseInfo = {
@@ -56,6 +57,8 @@ export function baseLabel(base: BaseInfo | undefined, fallback: string): string 
 
 /** A short name: "ZisK", or "ZisK (imported)". */
 export function baseName(base: BaseInfo | undefined, fallback: string): string {
-  if (!base) return fallback
+  // Until the engine has listed the presets, the build-time snapshot knows
+  // their names (so the page doesn't show "zisk" for a moment).
+  if (!base) return snapshot.zkvms.find((z) => z.id === fallback)?.name ?? fallback
   return base.imported ? `${base.name} (imported)` : base.name
 }

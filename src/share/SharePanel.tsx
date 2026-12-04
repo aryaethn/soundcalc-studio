@@ -19,7 +19,7 @@ export function SharePanel({ link, copy }: { link: string; copy: CopyState }) {
           readOnly
           value={link}
           onFocus={(e) => e.currentTarget.select()}
-          className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 font-mono text-xs"
+          className="mt-1 w-full rounded-md border border-input bg-card transition-colors duration-150 hover:border-foreground/30 px-2 py-1 font-mono text-xs"
         />
       </label>
       {/* role="status": the result is announced without moving focus. */}

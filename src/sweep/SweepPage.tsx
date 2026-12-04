@@ -136,8 +136,8 @@ export function SweepPage() {
 function Page({ children }: { children: React.ReactNode }) {
   return (
     <div className="h-full overflow-auto">
-      <div className="flex flex-col gap-4 p-6">
-        <h1 className="text-xl font-semibold">Sweep</h1>
+      <div className="flex flex-col gap-6 px-6 py-8">
+        <h1 className="text-2xl font-semibold tracking-tight">Sweep</h1>
         {children}
       </div>
     </div>
@@ -195,7 +195,7 @@ function SweepForm({
 
   return (
     <form
-      className="flex flex-col gap-3 rounded-lg border border-border p-4"
+      className="flex flex-col gap-3 rounded-lg bg-muted/50 p-4"
       onSubmit={(e) => {
         e.preventDefault()
         if (!problem && !tooMany) onRun(settings)
@@ -207,7 +207,7 @@ function SweepForm({
           <select
             value={circuitName}
             onChange={(e) => pickCircuit(e.target.value)}
-            className="rounded-md border border-input bg-background px-2 py-1 text-sm text-foreground"
+            className="rounded-md border border-input bg-card transition-colors duration-150 hover:border-foreground/30 px-2 py-1 text-sm text-foreground"
           >
             {circuits.map((c, i) => (
               <option key={c.name} value={c.name} disabled={c.fields.length === 0}>
@@ -291,7 +291,7 @@ function AxisRow({
         type="number"
         value={Number.isNaN(axis[key]) ? '' : axis[key]}
         onChange={(e) => onChange({ ...axis, [key]: e.target.value === '' ? NaN : Number(e.target.value) })}
-        className="w-24 rounded-md border border-input bg-background px-2 py-1 text-sm text-foreground tabular-nums"
+        className="w-24 rounded-md border border-input bg-card transition-colors duration-150 hover:border-foreground/30 px-2 py-1 text-sm text-foreground tabular-nums"
       />
     </label>
   )
@@ -303,7 +303,7 @@ function AxisRow({
         <select
           value={axis.key}
           onChange={(e) => onChange(defaultAxis(fieldOf(circuit, e.target.value)!))}
-          className="rounded-md border border-input bg-background px-2 py-1 text-sm text-foreground"
+          className="rounded-md border border-input bg-card transition-colors duration-150 hover:border-foreground/30 px-2 py-1 text-sm text-foreground"
         >
           {circuit.fields
             .filter((f) => f.key !== exclude)

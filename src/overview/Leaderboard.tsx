@@ -102,10 +102,11 @@ export function Leaderboard({
 
   return (
     // The table scrolls sideways on its own when the window is narrow.
-    <div className="overflow-x-auto rounded-lg border border-border">
+    // Rules between rows, none around the table: the data is the shape.
+    <div className="overflow-x-auto border-y border-border">
       <table className="w-full text-sm">
         <caption className="sr-only">zkVM leaderboard. Column headers sort the table.</caption>
-        <thead className="bg-muted/50 text-xs text-muted-foreground">
+        <thead className="border-b border-border text-xs text-muted-foreground">
           <tr>
             {COLUMNS.map((column) => {
               const active = sort.key === column.key
@@ -149,7 +150,7 @@ function ZkvmRow({ row, onOpen }: { row: OverviewRow; onOpen: (presetId: string)
   const security = judgeSecurity(row.securityBits)
   const size = row.expectedProofSizeKib === null ? null : judgeSize(row.expectedProofSizeKib)
   return (
-    <tr className="hover:bg-muted/40">
+    <tr className="transition-colors duration-150 hover:bg-muted/60">
       <th scope="row" className="px-3 py-2 text-left font-medium whitespace-nowrap">
         <button
           type="button"
@@ -163,7 +164,8 @@ function ZkvmRow({ row, onOpen }: { row: OverviewRow; onOpen: (presetId: string)
       <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{row.version ?? '—'}</td>
       <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
         <Hint text={security.text} className="inline-flex items-center gap-1.5">
-          {row.securityBits} bits <span className="text-xs text-muted-foreground">{row.regime}</span>
+          <span className="font-mono">{row.securityBits}</span> bits{' '}
+          <span className="text-xs text-muted-foreground">{row.regime}</span>
           <Mark status={security.status} text={security.text} />
         </Hint>
       </td>
@@ -172,7 +174,7 @@ function ZkvmRow({ row, onOpen }: { row: OverviewRow; onOpen: (presetId: string)
           'TODO'
         ) : (
           <Hint text={size.text} className="inline-flex items-center gap-1.5">
-            {row.expectedProofSizeKib} KiB
+            <span className="font-mono">{row.expectedProofSizeKib}</span> KiB
             <Mark status={size.status} text={size.text} />
           </Hint>
         )}

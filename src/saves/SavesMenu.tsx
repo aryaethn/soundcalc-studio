@@ -72,7 +72,7 @@ export function SavesMenu() {
         }}
       >
         <PopoverTrigger
-          render={<Button variant="outline" size="sm" />}
+          render={<Button variant="ghost" size="sm" />}
           onPointerEnter={() => void loadPanel()}
           onFocus={() => void loadPanel()}
         >

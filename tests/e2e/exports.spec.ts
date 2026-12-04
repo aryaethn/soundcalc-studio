@@ -139,7 +139,7 @@ test('charts: a self-contained SVG in either theme, and a PNG at twice the size'
   expect(light).toContain('<title>Security against proof size</title>')
   expect(light).toContain('@font-face')
   expect(light).not.toMatch(/class="|oklch|var\(--/)
-  expect(light).toMatch(/<rect width="100%" height="100%" fill="#ffffff"/)
+  expect(light).toMatch(/<rect width="100%" height="100%" fill="#fbfaf7"/)
   for (const zkvm of plotted) expect(light).toContain(`>${zkvm.name}</text>`)
   // visx wraps each tick label in its own <svg>; without overflow:visible
   // every label is clipped away (a bug this export once had).
@@ -150,7 +150,7 @@ test('charts: a self-contained SVG in either theme, and a PNG at twice the size'
   // The other theme, while the page keeps its own (switched only while reading styles).
   await page.getByRole('checkbox', { name: 'Dark background' }).check()
   const dark = await text(page, testInfo, page.getByRole('button', { name: 'SVG' }))
-  expect(dark).not.toMatch(/<rect width="100%" height="100%" fill="#ffffff"/)
+  expect(dark).not.toMatch(/<rect width="100%" height="100%" fill="#fbfaf7"/)
   expect(await pageTheme()).toBe(themeBefore)
 
   const png = (await download(page, testInfo, page.getByRole('button', { name: 'PNG' }))).bytes

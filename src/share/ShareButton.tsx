@@ -69,7 +69,7 @@ export function ShareButton() {
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
-        render={<Button variant="outline" size="sm" disabled={status.stage !== 'ready'} />}
+        render={<Button size="sm" disabled={status.stage !== 'ready'} />}
         aria-label="Share this scenario"
         onPointerEnter={() => void loadPanel()}
         onFocus={() => void loadPanel()}

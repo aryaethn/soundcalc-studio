@@ -4,58 +4,60 @@
 
 import { Link, Outlet } from '@tanstack/react-router'
 import { TourHost } from '@/learn/tour/TourHost'
+import { Logo } from './Logo'
 import { applyUpdate, useOffline } from '@/offline/offline'
 import type { EngineStatus } from '@/engine/protocol'
 import { useEngineStatus, useSizeEngineStatus } from '@/engine/queries'
 import { ThemeSwitch } from './ThemeSwitch'
 
+type NavItem = {
+  to: '/' | '/workbench' | '/scenarios' | '/compare' | '/sweep' | '/learn'
+  label: string
+  exact?: boolean
+  /** The tour points at this link (data-tour). */
+  tour?: string
+}
+
+const NAV: NavItem[] = [
+  { to: '/', label: 'Overview', exact: true },
+  { to: '/workbench', label: 'Workbench' },
+  { to: '/scenarios', label: 'Scenarios' },
+  { to: '/compare', label: 'Compare' },
+  { to: '/sweep', label: 'Sweep' },
+  { to: '/learn', label: 'Learn', tour: 'learn-link' },
+]
+
 export function AppShell() {
   return (
     <div className="grid h-dvh grid-rows-[auto_1fr_auto]">
-      <header className="flex items-center gap-6 border-b border-border px-4 py-2">
-        <span className="font-semibold">soundcalc Studio</span>
-        <nav aria-label="Main" className="flex gap-4 text-sm">
-          {/* exact: "/" would otherwise count as active on every page. */}
-          <Link
-            to="/"
-            activeOptions={{ exact: true }}
-            className="text-muted-foreground hover:text-foreground data-[status=active]:text-foreground"
-          >
-            Overview
-          </Link>
-          <Link
-            to="/workbench"
-            className="text-muted-foreground hover:text-foreground data-[status=active]:text-foreground"
-          >
-            Workbench
-          </Link>
-          <Link
-            to="/scenarios"
-            className="text-muted-foreground hover:text-foreground data-[status=active]:text-foreground"
-          >
-            Scenarios
-          </Link>
-          <Link
-            to="/compare"
-            className="text-muted-foreground hover:text-foreground data-[status=active]:text-foreground"
-          >
-            Compare
-          </Link>
-          <Link
-            to="/sweep"
-            className="text-muted-foreground hover:text-foreground data-[status=active]:text-foreground"
-          >
-            Sweep
-          </Link>
-          <Link
-            to="/learn"
-            data-tour="learn-link"
-            className="text-muted-foreground hover:text-foreground data-[status=active]:text-foreground"
-          >
-            Learn
-          </Link>
+      <header className="flex h-12 items-stretch gap-8 border-b border-border px-4">
+        <Link
+          to="/"
+          aria-label="soundcalc Studio, home"
+          className="flex items-center gap-2 rounded-sm text-[15px] font-semibold tracking-tight focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <Logo className="size-5" />
+          <span>
+            soundcalc <span className="font-normal text-muted-foreground">Studio</span>
+          </span>
+        </Link>
+        <nav aria-label="Main" className="flex gap-6 text-sm">
+          {NAV.map(({ to, label, exact, tour }) => (
+            <Link
+              key={to}
+              to={to}
+              data-tour={tour}
+              // exact: "/" would otherwise count as active on every page.
+              activeOptions={exact ? { exact: true } : undefined}
+              // The current page: full-strength text and a cobalt rule along
+              // the header's bottom edge (aria-current says it to screen readers).
+              className="relative flex items-center text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:text-foreground focus-visible:outline-none data-[status=active]:text-foreground data-[status=active]:after:absolute data-[status=active]:after:inset-x-0 data-[status=active]:after:-bottom-px data-[status=active]:after:h-0.5 data-[status=active]:after:rounded-full data-[status=active]:after:bg-primary"
+            >
+              {label}
+            </Link>
+          ))}
         </nav>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center">
           <ThemeSwitch />
         </div>
       </header>
@@ -64,7 +66,11 @@ export function AppShell() {
           which would push the footer off-screen. This lets the row shrink to
           the space left, so the panes inside can scroll instead. Below the lg
           breakpoint, this whole area scrolls as one column. */}
-      <main className="min-h-0 overflow-auto lg:overflow-hidden">
+      {/* relative: absolutely positioned descendants (screen-reader-only
+          text is) are placed inside <main> and clipped by its scrolling.
+          Without it they'd be placed against the whole document, which then
+          grows taller than the window and scrolls header and footer away. */}
+      <main className="relative min-h-0 overflow-auto lg:overflow-hidden">
         <Outlet />
       </main>
       <TourHost />
@@ -79,9 +85,20 @@ function EngineFooter() {
   const sizeStatus = useSizeEngineStatus()
 
   return (
-    <footer className="flex items-center justify-between gap-4 border-t border-border px-4 py-1.5 text-xs text-muted-foreground">
+    <footer className="flex h-8 items-center justify-between gap-4 border-t border-border px-4 text-xs text-muted-foreground">
       {/* role="status": screen readers announce changes politely. */}
-      <span role="status">
+      <span role="status" className="flex items-center gap-1.5">
+        {/* Green when ready, amber (pulsing) while starting, red if it failed. */}
+        <span
+          aria-hidden
+          className={`size-1.5 rounded-full ${
+            status.stage === 'ready'
+              ? 'bg-status-meets'
+              : status.stage === 'failed'
+                ? 'bg-status-misses'
+                : 'animate-pulse bg-status-near'
+          }`}
+        />
         Engine: {statusLabel(status)}
         {sizeStatus.stage !== 'idle' && ` · worst-case sizes: ${statusLabel(sizeStatus)}`}
       </span>

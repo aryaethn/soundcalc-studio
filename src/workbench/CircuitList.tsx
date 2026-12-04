@@ -2,6 +2,7 @@
 // soundcalc's (pipeline) order. Compact rows show the credited bits; the
 // detailed view adds the limiting round and expected size.
 
+import { Flash } from '@/components/Flash'
 import { RegimeTerm, Term } from '@/learn/Term'
 import { SegmentedSwitch } from '@/components/SegmentedSwitch'
 import type { CircuitResult, Verdict, ZkvmResult } from '@/engine/protocol'
@@ -61,13 +62,15 @@ function VerdictCard({ zkvm }: { zkvm: ZkvmResult }) {
   const tied = zkvm.circuits.filter((c) => creditedSecurity(c, verdict)?.bits === verdict.securityBits).length
 
   return (
-    <div role="group" aria-label="zkVM verdict" data-tour="verdict" className="rounded-lg border border-border p-3">
+    <div role="group" aria-label="zkVM verdict" data-tour="verdict" className="rounded-lg bg-muted/60 p-3">
       <p className="flex items-center gap-1.5">
         {/* The {' '} are real spaces for anything reading the text (screen
             readers, copy-paste). Flexbox doesn't draw whitespace between its
             items, so the visual spacing still comes from gap. */}
         <StatusMark bits={verdict.securityBits} />{' '}
-        <span className="font-mono text-lg font-semibold tabular-nums">{verdict.securityBits}</span>{' '}
+        <span className="font-mono text-lg font-semibold tabular-nums">
+          <Flash value={verdict.securityBits}>{verdict.securityBits}</Flash>
+        </span>{' '}
         <span className="text-sm">
           <Term id="bits">bits</Term>
         </span>{' '}
@@ -184,7 +187,7 @@ function CircuitRow({ circuit, verdict }: { circuit: CircuitResult; verdict: Ver
         {isEdited && <span className="ml-1 text-xs text-primary">●</span>}
       </span>
       <span className="font-mono whitespace-nowrap tabular-nums">
-        {credited.bits}
+        <Flash value={credited.bits}>{credited.bits}</Flash>
         {showRegime && <span className="ml-1 text-xs text-muted-foreground">{credited.regime}</span>}
       </span>
       {view === 'detailed' && (

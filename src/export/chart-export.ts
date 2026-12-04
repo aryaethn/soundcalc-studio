@@ -1,7 +1,7 @@
 // Charts as SVG and PNG files (decisions 29d, 29e). Loaded only on export.
 //
 // The charts on screen are SVG, but their look comes from the page: Tailwind
-// classes, theme variables (--status-meets), the Geist font. A saved SVG
+// classes, theme variables (--status-meets), the IBM Plex font. A saved SVG
 // file has none of that. So the export:
 //   1. reads each element's COMPUTED style (what the browser actually
 //      uses), under the chosen theme;
@@ -18,7 +18,7 @@
 // switched back, all in one go of JavaScript. The browser paints only
 // between tasks, so the page never shows the other theme.
 
-import geistUrl from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url'
+import plexUrl from '@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2?url'
 
 export type ExportTheme = 'light' | 'dark'
 
@@ -44,7 +44,7 @@ export type ChartExportSpec = {
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const PAD = 16
-const FONT = "'Geist Variable', sans-serif"
+const FONT = "'IBM Plex Sans Variable', sans-serif"
 
 /** Computed properties that decide how an SVG element looks. */
 const STYLE_PROPS = [
@@ -386,17 +386,17 @@ function wrap(text: string, width: number, size: number, measure: (t: string, s:
   return lines
 }
 
-// The font, embedded as data: an SVG file can't count on Geist being
+// The font, embedded as data: an SVG file can't count on IBM Plex being
 // installed, and an SVG drawn into a canvas can't load fonts at all.
 let fontCss: Promise<string> | null = null
 function embeddedFont(): Promise<string> {
-  fontCss ??= fetch(geistUrl)
+  fontCss ??= fetch(plexUrl)
     .then((response) => response.arrayBuffer())
     .then((buffer) => {
       let binary = ''
       const bytes = new Uint8Array(buffer)
       for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-      return `@font-face{font-family:'Geist Variable';font-weight:100 900;src:url(data:font/woff2;base64,${btoa(binary)}) format('woff2')}`
+      return `@font-face{font-family:'IBM Plex Sans Variable';font-weight:100 700;src:url(data:font/woff2;base64,${btoa(binary)}) format('woff2')}`
     })
   return fontCss
 }
