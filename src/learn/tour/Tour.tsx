@@ -13,6 +13,7 @@ import { Popover } from '@base-ui/react/popover'
 import { useNavigate } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { endTour, useTour } from './state'
+import { Spotlight } from './Spotlight'
 import { STEPS } from './steps'
 import { waitFor } from './wait'
 
@@ -52,43 +53,62 @@ export function Tour() {
     return () => anchor.removeAttribute('data-tour-highlight')
   }, [anchor])
 
-  if (!anchor) return null
-
   return (
-    <Popover.Root
-      open
-      onOpenChange={(open, details) => {
-        if (!open && details.reason === 'escape-key') endTour()
-      }}
-    >
-      <Popover.Portal>
-        <Popover.Positioner anchor={anchor} side="bottom" sideOffset={10} collisionPadding={12} className="z-50">
-          <Popover.Popup
-            initialFocus={next}
-            finalFocus={false}
-            className="flex w-80 flex-col gap-2 rounded-lg bg-popover p-3 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/15 outline-none"
-          >
-            <Popover.Title className="font-medium">{current.title}</Popover.Title>
-            <Popover.Description className="text-muted-foreground">{current.body}</Popover.Description>
-            <div className="mt-1 flex items-center gap-2">
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {step + 1} of {STEPS.length}
-              </span>
-              <Button size="sm" variant="ghost" className="ml-auto" onClick={endTour}>
-                Skip
-              </Button>
-              {step > 0 && (
-                <Button size="sm" variant="outline" onClick={() => setStep(step - 1)}>
-                  Back
-                </Button>
-              )}
-              <Button ref={next} size="sm" onClick={() => (last ? endTour() : setStep(step + 1))}>
-                {last ? 'Finish' : 'Next'}
-              </Button>
-            </div>
-          </Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
+    <>
+      {/* Mounted for the whole tour: while the next step's element is being
+          found, the hole stays on the last one, then glides over. */}
+      <Spotlight target={found?.element ?? null} step={step} />
+      {anchor && (
+        <Popover.Root
+          open
+          onOpenChange={(open, details) => {
+            if (!open && details.reason === 'escape-key') endTour()
+          }}
+        >
+          <Popover.Portal>
+            <Popover.Positioner anchor={anchor} side="bottom" sideOffset={10} collisionPadding={12} className="z-50">
+              <Popover.Popup
+                initialFocus={next}
+                finalFocus={false}
+                className="relative flex w-80 flex-col gap-2 rounded-lg bg-tour p-3 text-sm text-tour-foreground shadow-2xl ring-1 ring-tour-accent/70 outline-none"
+              >
+                {/* A small square, turned 45°, half hidden under the popup: the
+                arrow pointing at the element. Base UI places it along the
+                edge facing the element and says which (data-side). */}
+                <Popover.Arrow className="size-3 rotate-45 bg-tour ring-1 ring-tour-accent/70 [clip-path:polygon(0_0,100%_0,0_100%)] data-[side=bottom]:-top-1.5 data-[side=left]:-right-1.5 data-[side=left]:rotate-[135deg] data-[side=right]:-left-1.5 data-[side=right]:-rotate-45 data-[side=top]:-bottom-1.5 data-[side=top]:rotate-[225deg]" />
+                <Popover.Title className="font-medium">{current.title}</Popover.Title>
+                <Popover.Description className="text-tour-muted">{current.body}</Popover.Description>
+                <div className="mt-1 flex items-center gap-2">
+                  <span className="text-xs text-tour-muted tabular-nums">
+                    {step + 1} of {STEPS.length}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="ml-auto text-tour-foreground hover:bg-tour-accent/20 hover:text-tour-foreground"
+                    onClick={endTour}
+                  >
+                    Skip
+                  </Button>
+                  {step > 0 && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-tour-accent/60 bg-transparent text-tour-foreground hover:bg-tour-accent/20 hover:text-tour-foreground dark:bg-transparent"
+                      onClick={() => setStep(step - 1)}
+                    >
+                      Back
+                    </Button>
+                  )}
+                  <Button ref={next} size="sm" onClick={() => (last ? endTour() : setStep(step + 1))}>
+                    {last ? 'Finish' : 'Next'}
+                  </Button>
+                </div>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      )}
+    </>
   )
 }

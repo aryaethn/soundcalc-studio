@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, firstVisit, type Page, test } from './fixtures.ts'
-import { circuits, editZiskMain, expectVerdict, ok, open, picker, verdict } from './helpers.ts'
+import { circuits, editZiskMain, expectVerdict, ok, open, parameters, picker, verdict } from './helpers.ts'
 
 const generated = JSON.parse(
   readFileSync(path.join(import.meta.dirname, '../../src/generated/source-lines.json'), 'utf8'),
@@ -33,11 +33,25 @@ firstVisit('a first visit starts the tour; Next walks it, Finish ends it for goo
     await expect(tour(page)).toContainText(`${i + 1} of ${TITLES.length}`)
     if (title === 'Pick a zkVM') await expect(picker(page)).toHaveValue('dummy_whir')
     if (title === 'Why this number') await expect(page.getByRole('region', { name: /^Why this number/ })).toBeVisible()
+    if (title === 'Try it') {
+      // The spotlit form works through the curtain's hole…
+      const constraints = parameters(page).getByRole('textbox', { name: 'Constraints', exact: true })
+      await constraints.fill('600')
+      await constraints.press('Enter')
+      // (Once edited, the field's name says so: "Constraints (edited)".)
+      await expect(parameters(page).getByRole('textbox', { name: /^Constraints/ })).toHaveValue('600')
+      // …while a real click on the dimmed page lands on the curtain.
+      const box = (await page.getByRole('link', { name: 'Overview' }).boundingBox())!
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+      await expect(page).toHaveURL(/\/workbench$/)
+      await page.getByRole('button', { name: 'Next' }).focus()
+    }
     // The keyboard follows: focus is on Next (Finish at the end).
     await expect(page.getByRole('button', { name: i === TITLES.length - 1 ? 'Finish' : 'Next' })).toBeFocused()
     await page.keyboard.press('Enter')
   }
   await expect(tour(page)).toHaveCount(0)
+  await expect(page.getByTestId('tour-curtain')).toHaveCount(0)
   // The workbench is back as it was (a first visit: the default zkVM).
   await expect(picker(page)).toHaveValue('zisk')
   await page.reload()
@@ -116,6 +130,8 @@ test('glossary: a term opens its definition, which links to the Learn page', asy
 
 test('the Learn page: every link to soundcalc points at a resolved line', async ({ page }) => {
   await page.goto('./learn')
+  // The page loads lazily: wait for it before counting its links.
+  await expect(page.getByRole('heading', { name: 'Papers' })).toBeVisible()
   const links = page.locator(`a[href^="https://github.com/${generated.source.repo}/blob/${generated.source.commit}/"]`)
   expect(await links.count()).toBeGreaterThan(20)
   for (const href of await links.evaluateAll((as) => as.map((a) => a.getAttribute('href')!))) {

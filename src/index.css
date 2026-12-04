@@ -24,6 +24,10 @@
   --color-status-meets: var(--status-meets);
   --color-status-near: var(--status-near);
   --color-status-misses: var(--status-misses);
+  --color-tour: var(--tour);
+  --color-tour-foreground: var(--tour-foreground);
+  --color-tour-muted: var(--tour-muted);
+  --color-tour-accent: var(--tour-accent);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -82,6 +86,12 @@
   --status-meets: oklch(0.527 0.137 150);
   --status-near: oklch(0.555 0.146 49);
   --status-misses: oklch(0.577 0.245 27.325);
+  /* The guided tour's popup (decision 31d): cream with an amber accent, set
+     apart from the app's neutral popovers. */
+  --tour: #fdf6e3;
+  --tour-foreground: #2b2416;
+  --tour-muted: #5f5034;
+  --tour-accent: #c8902e;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -111,6 +121,12 @@
   --status-meets: oklch(0.75 0.15 150);
   --status-near: oklch(0.8 0.15 80);
   --status-misses: oklch(0.704 0.191 22.216);
+  /* Navy with a soft blue accent: a hue, not just a brightness, apart from
+     the dark theme's greys. */
+  --tour: #1e2a44;
+  --tour-foreground: #eef2fa;
+  --tour-muted: #b8c4dc;
+  --tour-accent: #6f8fce;
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
@@ -141,9 +157,10 @@
   }
 }
 
-/* The guided tour outlines the element a step is about (src/learn/tour). */
+/* The guided tour outlines the element a step is about (src/learn/tour),
+   in the popup's accent color. */
 [data-tour-highlight] {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--tour-accent);
   outline-offset: 3px;
   border-radius: 6px;
 }
