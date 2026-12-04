@@ -8,7 +8,9 @@ import { Columns3, Copy, Pencil, Trash2 } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
-import { useEngineStatus, usePresets, useZkvmResult } from '@/engine/queries'
+import { useEngineStatus, useZkvmResult } from '@/engine/queries'
+import { ExportTomlButton } from '@/export/ExportTomlButton'
+import { baseName, useBase } from '@/imports/bases'
 import { countEdits } from '@/state/overrides'
 import { useReplaceWorking } from '@/state/useReplaceWorking'
 import { formatColumns, MAX_COLUMNS } from './columns'
@@ -156,7 +158,7 @@ function ScenarioRow({
   onDelete: () => void
 }) {
   const [renaming, setRenaming] = useState(false)
-  const preset = usePresets().data?.find((p) => p.id === scenario.presetId)
+  const preset = useBase(scenario.presetId)
   const result = useZkvmResult(scenario.presetId, scenario.overrides)
   const status = useEngineStatus()
   const runningCommit = status.stage === 'ready' ? `${status.source.repo}@${status.source.commit}` : null
@@ -195,7 +197,7 @@ function ScenarioRow({
           </button>
         )}
       </th>
-      <td className="px-3 py-2 whitespace-nowrap">{preset?.name ?? scenario.presetId}</td>
+      <td className="px-3 py-2 whitespace-nowrap">{baseName(preset, scenario.presetId)}</td>
       <td className="px-3 py-2 text-right tabular-nums">{countEdits(scenario.overrides)}</td>
       <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
         {result.isError ? (
@@ -241,6 +243,11 @@ function ScenarioRow({
           >
             <Copy aria-hidden />
           </Button>
+          <ExportTomlButton
+            iconOnly
+            label={`Export ${scenario.name} as TOML`}
+            scenario={{ presetId: scenario.presetId, overrides: scenario.overrides, name: scenario.name }}
+          />
           <Button size="icon-sm" variant="ghost" aria-label={`Delete ${scenario.name}`} onClick={onDelete}>
             <Trash2 aria-hidden />
           </Button>

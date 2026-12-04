@@ -9,7 +9,7 @@ import { Link } from '@tanstack/react-router'
 import { ChartSpline, Columns3, Save } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
-import { usePresets } from '@/engine/queries'
+import { baseName, useBase } from '@/imports/bases'
 import { countEdits } from '@/state/overrides'
 import { useStudio } from '@/state/studio'
 import { useOpenScenario } from './open'
@@ -23,7 +23,7 @@ export function ScenarioBar() {
   const presetId = useStudio((s) => s.presetId)
   const overrides = useStudio((s) => s.overrides)
   const selectedCircuit = useStudio((s) => s.selectedCircuit)
-  const presetName = usePresets().data?.find((p) => p.id === presetId)?.name ?? presetId
+  const presetName = baseName(useBase(presetId), presetId)
   const [saveAsOpen, setSaveAsOpen] = useState(false)
   const [message, setMessage] = useState('')
 

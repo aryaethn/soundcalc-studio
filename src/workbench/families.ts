@@ -55,6 +55,12 @@ export type RoundsSpec = {
 
 export type FamilySpec = {
   fields: Record<string, FieldSpec>
+  /**
+   * Keys soundcalc reads without a fallback (section["key"]): a TOML
+   * without them fails to load. Checked against soundcalc's source by the
+   * contract test; used to validate imported TOML.
+   */
+  required: string[]
   rounds?: RoundsSpec
   /** zkVM-wide tables this family reads, e.g. [swirl]. */
   tables?: string[]
@@ -209,6 +215,24 @@ const STIR_WHIR_ROUNDS = {
   resizable: true,
 }
 
+const STIR_WHIR_REQUIRED = [
+  'air_max_degree',
+  'batch_size',
+  'folding_factors',
+  'grinding_batching_phase',
+  'grinding_bits_folding',
+  'grinding_bits_ood',
+  'grinding_bits_queries',
+  'log_degree',
+  'log_inv_rate',
+  'num_constraints',
+  'num_iterations',
+  'num_ood_samples',
+  'num_queries',
+  'opening_points',
+  'power_batching',
+]
+
 const inheritsChain = (label: string, help: string, chain: string[], min = 1): FieldSpec => ({
   kind: 'int',
   label,
@@ -222,6 +246,16 @@ const inheritsChain = (label: string, help: string, chain: string[], min = 1): F
 export const FAMILIES: Record<string, FamilySpec> = {
   // soundcalc/zkvms/zkvm.py: _build_fri_circuit_from_section
   FRI_STARK: {
+    required: [
+      'air_max_degree',
+      'batch_size',
+      'num_constraints',
+      'num_queries',
+      'opening_points',
+      'power_batching',
+      'rho',
+      'trace_length',
+    ],
     fields: {
       ...DEEP_ALI,
       ...FRI_COMMON,
@@ -247,6 +281,7 @@ export const FAMILIES: Record<string, FamilySpec> = {
 
   // _build_stir_circuit_from_section
   STIR: {
+    required: STIR_WHIR_REQUIRED,
     fields: {
       ...DEEP_ALI,
       ...ROUNDS_COMMON,
@@ -263,6 +298,7 @@ export const FAMILIES: Record<string, FamilySpec> = {
 
   // _build_whir_circuit_from_section
   WHIR: {
+    required: [...STIR_WHIR_REQUIRED, 'constraint_degree'],
     fields: {
       ...DEEP_ALI,
       ...ROUNDS_COMMON,
@@ -279,6 +315,17 @@ export const FAMILIES: Record<string, FamilySpec> = {
 
   // _build_jagged_circuit_from_section: a FRI commitment to the dense trace.
   JAGGED: {
+    required: [
+      'air_max_degree',
+      'dense_batch',
+      'dense_length',
+      'num_constraints',
+      'num_queries',
+      'power_batching',
+      'rho',
+      'trace_columns',
+      'trace_length',
+    ],
     fields: {
       ...HEADER_OVERRIDES,
       ...FRI_COMMON,
@@ -308,6 +355,22 @@ export const FAMILIES: Record<string, FamilySpec> = {
 
   // _build_swirl_circuit_from_section (soundcalc/circuits/swirl)
   SWIRL: {
+    required: [
+      'constraint_degree',
+      'explicit_regime',
+      'l_skip',
+      'log_blowup',
+      'max_constraints_per_air',
+      'max_interactions_per_air',
+      'max_log_trace_height',
+      'n_stack',
+      'num_airs',
+      'num_trace_columns',
+      'w_stack',
+      'whir_folding_pow_bits',
+      'whir_mu_pow_bits',
+      'whir_num_queries',
+    ],
     fields: {
       ...HEADER_OVERRIDES,
       explicit_regime: {
@@ -411,10 +474,17 @@ export const FAMILIES: Record<string, FamilySpec> = {
   },
 }
 
-/** zkVM-wide tables: the header every family reads, and [swirl]. */
-export const TABLES: Record<string, { title: string; fields: Record<string, FieldSpec> }> = {
+/**
+ * zkVM-wide tables: the header every family reads, and [swirl]. soundcalc
+ * reads every key of both without a fallback (the header's field and hash
+ * size are the defaults circuits fall back to, and Python evaluates a
+ * default even when it isn't used). `extra`: keys soundcalc reads that the
+ * form doesn't edit.
+ */
+export const TABLES: Record<string, { title: string; fields: Record<string, FieldSpec>; extra?: string[] }> = {
   zkevm: {
     title: 'Whole zkVM',
+    extra: ['name', 'version'],
     fields: {
       field: {
         kind: 'select',
@@ -434,6 +504,9 @@ export const TABLES: Record<string, { title: string; fields: Record<string, Fiel
     },
   },
 }
+
+/** Required keys of a lookup, besides its name (checked by the contract test). */
+export const LOOKUP_REQUIRED = ['rows_L', 'rows_T']
 
 /** Keys of each [[circuits.lookups]] entry (_parse_lookups_from_toml). */
 export const LOOKUP_FIELDS: Record<string, FieldSpec> = {

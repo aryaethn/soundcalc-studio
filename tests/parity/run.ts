@@ -18,12 +18,24 @@
 // Needs Python 3.11+ with tomli-w (`pip install tomli-w`). Set
 // PARITY_PYTHON to use a specific interpreter.
 
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { loadPyodide } from 'pyodide'
 import { buildScenarioToml, sweepPointBuilder } from '../../src/state/scenario.ts'
-import { FAMILIES, FIELDS, LOOKUP_FIELDS, TABLES } from '../../src/workbench/families.ts'
-import { bridgePath, type Outcome, readEditCases, readSweepCases, root, runNative, zipPath } from './native.ts'
+import { validateToml } from '../../src/imports/validate.ts'
+import { writeScenarioToml } from '../../src/toml/write.ts'
+import { FAMILIES, FIELDS, LOOKUP_FIELDS, LOOKUP_REQUIRED, TABLES } from '../../src/workbench/families.ts'
+import {
+  baseText,
+  bridgePath,
+  importsDir,
+  type Outcome,
+  readEditCases,
+  readSweepCases,
+  root,
+  runNative,
+  zipPath,
+} from './native.ts'
 
 const { cases: native, overview: nativeOverview, sweeps: nativeSweeps, contract } = runNative()
 
@@ -33,6 +45,7 @@ const pyodide = await loadPyodide()
 pyodide.unpackArchive(new Uint8Array(readFileSync(zipPath)), 'zip')
 pyodide.runPython(readFileSync(bridgePath, 'utf8'))
 const call = (name: string, ...args: unknown[]) => pyodide.globals.get(name)(...args)
+const presetToml = (id: string): string => call('preset_toml', id)
 
 function studioRun(toml: string): Outcome {
   try {
@@ -49,15 +62,34 @@ const studio: Record<string, Outcome> = {}
 for (const preset of JSON.parse(call('list_presets'))) {
   studio[`preset:${preset.id}`] = studioRun(buildScenarioToml(call('preset_toml', preset.id), {}))
 }
+// Team-style files, imported as they are.
+for (const file of readdirSync(importsDir).filter((f) => f.endsWith('.toml'))) {
+  studio[`file:${file.slice(0, -5)}`] = studioRun(
+    buildScenarioToml(baseText(`file:${file.slice(0, -5)}`, presetToml), {}),
+  )
+}
+const writerProblems: string[] = []
 for (const [name, [presetId, overrides]] of Object.entries(readEditCases())) {
-  studio[`edit:${name}`] = studioRun(buildScenarioToml(call('preset_toml', presetId), overrides))
+  const base = baseText(presetId, presetToml)
+  studio[`edit:${name}`] = studioRun(buildScenarioToml(base, overrides))
+  // The writer (src/toml/write.ts) must edit in place: every comment kept,
+  // and no line changed except the edited values' (and added keys).
+  const written = writeScenarioToml(base, overrides)
+  const comments = (text: string) => text.split('\n').filter((l) => l.trim().startsWith('#'))
+  const edits = Object.values(overrides).reduce((n, f) => n + Object.keys(f).length, 0)
+  const before = new Set(base.split('\n'))
+  const changed = written.text.split('\n').filter((l) => !before.has(l)).length
+  if (!written.preserved) writerProblems.push(`${name}: reprinted instead of edited in place`)
+  else if (comments(written.text).join('\n') !== comments(base).join('\n'))
+    writerProblems.push(`${name}: comments changed`)
+  else if (changed > edits) writerProblems.push(`${name}: ${changed} lines changed for ${edits} edits`)
 }
 
 // Sweeps, as the worker runs them: prepare once, then one-circuit TOML
 // texts from the same builder the worker uses.
 const studioSweeps: Record<string, unknown[]> = {}
 for (const [name, [presetId, base, circuit, points]] of Object.entries(readSweepCases())) {
-  const toml = buildScenarioToml(call('preset_toml', presetId), base)
+  const toml = buildScenarioToml(baseText(presetId, presetToml), base)
   call('prepare_sweep', toml, circuit)
   const pointToml = sweepPointBuilder(toml, circuit)
   studioSweeps[name] = JSON.parse(call('sweep_batch', JSON.stringify(points.map(pointToml)), true))
@@ -122,6 +154,12 @@ const keysOf = (list: { required: string[]; optional: string[] }) =>
   [...list.required, ...list.optional].filter((k) => k !== 'name')
 for (const [family, keys] of Object.entries(contract.families)) {
   compareKeys(family, keysOf(keys), Object.keys(FAMILIES[family]?.fields ?? {}))
+  // Required keys: imported TOML is validated with these.
+  compareKeys(
+    `${family} required`,
+    keys.required.filter((k) => k !== 'name'),
+    FAMILIES[family]?.required ?? [],
+  )
 }
 for (const family of Object.keys(FAMILIES)) {
   if (!(family in contract.families)) compareKeys(family, [], Object.keys(FAMILIES[family].fields))
@@ -131,10 +169,42 @@ for (const [table, keys] of Object.entries(contract.zkvmTables)) {
 }
 compareKeys('lookups', keysOf(contract.lookups), Object.keys(LOOKUP_FIELDS))
 compareKeys(
+  'lookups required',
+  contract.lookups.required.filter((k) => k !== 'name'),
+  LOOKUP_REQUIRED,
+)
+compareKeys(
   'field names',
   contract.fields,
   FIELDS.map((f) => f.value),
 )
+
+// The import validator (src/imports/validate.ts) must agree with soundcalc
+// on every preset and test file: errors exactly for those soundcalc can't load.
+const validated = [
+  ...JSON.parse(call('list_presets')).map((p: { id: string }) => `preset:${p.id}`),
+  ...Object.keys(native).filter((k) => k.startsWith('file:')),
+]
+for (const key of validated) {
+  const id = key.slice(key.indexOf(':') + 1)
+  const text = key.startsWith('file:') ? baseText(key, presetToml) : presetToml(id)
+  const errors = validateToml(text).problems.filter((p) => p.severity === 'error')
+  const loads = !('error' in native[key])
+  if (loads === (errors.length === 0)) continue
+  writerProblems.push(
+    loads
+      ? `validator rejects ${key}, which soundcalc loads: ${errors.map((e) => `line ${e.line}: ${e.message}`).join('; ')}`
+      : `validator accepts ${key}, which soundcalc rejects (${(native[key] as { error: string }).error})`,
+  )
+}
+
+if (writerProblems.length) {
+  failures += writerProblems.length
+  console.log(`FAIL TOML writer / import validator:\n  ${writerProblems.join('\n  ')}`)
+} else {
+  console.log(`ok   TOML writer: every edit case written in place, comments kept`)
+  console.log(`ok   import validator: agrees with soundcalc on ${validated.length} files`)
+}
 
 const missing = Object.keys(studio).filter((k) => !(k in native))
 if (missing.length) {

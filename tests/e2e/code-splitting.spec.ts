@@ -24,6 +24,11 @@ const DEFERRED = [
   /SharePanel-/,
   /SavesPanel-/,
   /ReplaceDialog-/,
+  // TOML import and export: the dialog (with its checks), the export panel,
+  // and the TOML writer (the Overview never builds a scenario's TOML).
+  /ImportDialog-/,
+  /ExportTomlPanel-/,
+  /write-/,
 ]
 
 function recordScripts(page: Page): string[] {

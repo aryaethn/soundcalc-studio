@@ -1,11 +1,67 @@
 {
-  "zisk-queries-grinding": ["zisk", { "Main": { "num_queries": 180, "grinding_query_phase": 20 } }],
-  "zisk-queries-only": ["zisk", { "Main": { "num_queries": 180 } }],
-  "zisk-grinding-only": ["zisk", { "Main": { "grinding_query_phase": 20 } }],
-  "zisk-rate": ["zisk", { "Rom": { "rho": 0.25 }, "Final_Compressed": { "num_queries": 60 } }],
-  "openvm2-swirl": ["openvm2", { "app": { "log_blowup": 2, "whir_mu_pow_bits": 18 } }],
-  "dummy-whir": ["dummy_whir", { "riscv": { "log_inv_rate": 3, "grinding_batching_phase": 16 } }],
-  "sp1-jagged": ["sp1", { "core": { "num_queries": 100, "grinding_query_phase": 20 } }],
+  "zisk-queries-grinding": [
+    "zisk",
+    {
+      "Main": {
+        "num_queries": 180,
+        "grinding_query_phase": 20
+      }
+    }
+  ],
+  "zisk-queries-only": [
+    "zisk",
+    {
+      "Main": {
+        "num_queries": 180
+      }
+    }
+  ],
+  "zisk-grinding-only": [
+    "zisk",
+    {
+      "Main": {
+        "grinding_query_phase": 20
+      }
+    }
+  ],
+  "zisk-rate": [
+    "zisk",
+    {
+      "Rom": {
+        "rho": 0.25
+      },
+      "Final_Compressed": {
+        "num_queries": 60
+      }
+    }
+  ],
+  "openvm2-swirl": [
+    "openvm2",
+    {
+      "app": {
+        "log_blowup": 2,
+        "whir_mu_pow_bits": 18
+      }
+    }
+  ],
+  "dummy-whir": [
+    "dummy_whir",
+    {
+      "riscv": {
+        "log_inv_rate": 3,
+        "grinding_batching_phase": 16
+      }
+    }
+  ],
+  "sp1-jagged": [
+    "sp1",
+    {
+      "core": {
+        "num_queries": 100,
+        "grinding_query_phase": 20
+      }
+    }
+  ],
   "stir-add-round": [
     "dummy_stir",
     {
@@ -47,9 +103,57 @@
       }
     }
   ],
-  "zisk-final-stir-queries": ["zisk", { "Final_Compressed": { "num_queries": [45, 26, 22] } }],
-  "openvm2-swirl-table": ["openvm2", { "@swirl": { "logup_pow_bits": 20 } }],
-  "openvm2-list-regime": ["openvm2", { "app": { "explicit_regime": "list", "explicit_m": 3 } }],
-  "sp1-lookup-grinding": ["sp1", { "core": { "lookups/lookup/grinding_bits_lookup": 16 } }],
-  "openvm-goldilocks": ["openvm", { "@zkevm": { "field": "Goldilocks^3" } }]
+  "zisk-final-stir-queries": [
+    "zisk",
+    {
+      "Final_Compressed": {
+        "num_queries": [45, 26, 22]
+      }
+    }
+  ],
+  "openvm2-swirl-table": [
+    "openvm2",
+    {
+      "@swirl": {
+        "logup_pow_bits": 20
+      }
+    }
+  ],
+  "openvm2-list-regime": [
+    "openvm2",
+    {
+      "app": {
+        "explicit_regime": "list",
+        "explicit_m": 3
+      }
+    }
+  ],
+  "sp1-lookup-grinding": [
+    "sp1",
+    {
+      "core": {
+        "lookups/lookup/grinding_bits_lookup": 16
+      }
+    }
+  ],
+  "openvm-goldilocks": [
+    "openvm",
+    {
+      "@zkevm": {
+        "field": "Goldilocks^3"
+      }
+    }
+  ],
+  "team-vm-edits": [
+    "file:team-vm",
+    {
+      "final": {
+        "num_queries": [60, 31, 22, 17],
+        "log_inv_rate": 5
+      },
+      "recursion": {
+        "lookups/range/grinding_bits_lookup": 8
+      }
+    }
+  ]
 }

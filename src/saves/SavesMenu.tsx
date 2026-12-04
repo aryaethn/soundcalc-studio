@@ -10,6 +10,7 @@ import { HardDrive } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { useTheme } from '@/app/theme'
+import { useImports } from '@/imports/store'
 import { useScenarios } from '@/scenarios/store'
 import { useReplaceWorking } from '@/state/useReplaceWorking'
 import { applyRestoredSettings, downloadBackup, makeBackup, readBackup } from './backup'
@@ -31,7 +32,16 @@ export function SavesMenu() {
       setMessage({ ok: false, text: restored.error })
       return
     }
-    const { presetId, overrides, selectedCircuit, openScenarioId, scenarios, skipped } = restored.value
+    const { presetId, overrides, selectedCircuit, openScenarioId, scenarios, imports, skipped } = restored.value
+
+    // Imported files first: the scenarios point at them.
+    const imported = useImports.getState()
+    const before = new Set(Object.keys(imported.imports))
+    if (!imports.every((entry) => imported.add(entry))) {
+      for (const entry of imports) if (!before.has(entry.id)) useImports.getState().remove(entry.id)
+      setMessage({ ok: false, text: 'This browser’s storage for the Studio is full: nothing was restored.' })
+      return
+    }
 
     // Saved scenarios first: merging never loses anything (a scenario you
     // also have keeps whichever copy was saved more recently), so it needs

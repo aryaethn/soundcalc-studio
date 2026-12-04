@@ -1,6 +1,6 @@
 """Native side of the parity test: soundcalc in CPython.
 
-Usage: python3 native.py <soundcalc_root> <bridge.py> <edit-cases.json> <sweep-cases.json>
+Usage: python3 native.py <soundcalc_root> <bridge.py> <edit-cases.json> <sweep-cases.json> <import-cases/>
 
 <soundcalc_root> holds the `soundcalc` package extracted from the same zip
 the app ships. Edits are applied with Python's own TOML tools (tomllib to
@@ -24,7 +24,7 @@ import tomli_w
 sys.path.insert(0, str(Path(__file__).parent))
 import contract  # noqa: E402  (tests/parity/contract.py)
 
-soundcalc_root, bridge_path, cases_path, sweeps_path = sys.argv[1:5]
+soundcalc_root, bridge_path, cases_path, sweeps_path, imports_dir = sys.argv[1:6]
 sys.path.insert(0, soundcalc_root)
 bridge = {}
 exec(Path(bridge_path).read_text(), bridge)
@@ -65,16 +65,25 @@ def apply(config: dict, overrides: dict) -> None:
 
 
 out = {}
+def base_text(base_id: str) -> str:
+    """A preset's TOML, or for "file:<name>" a file in import-cases/ (a stand-in for a team's own TOML)."""
+    if base_id.startswith("file:"):
+        return (Path(imports_dir) / f"{base_id[5:]}.toml").read_text()
+    return bridge["preset_toml"](base_id)
+
+
 for preset in json.loads(bridge["list_presets"]()):
     out[f"preset:{preset['id']}"] = run(bridge["preset_toml"](preset["id"]))
+for path in sorted(Path(imports_dir).glob("*.toml")):
+    out[f"file:{path.stem}"] = run(path.read_text())
 
 for name, (preset_id, overrides) in json.loads(Path(cases_path).read_text()).items():
-    config = tomllib.loads(bridge["preset_toml"](preset_id))
+    config = tomllib.loads(base_text(preset_id))
     apply(config, overrides)
     out[f"edit:{name}"] = run(tomli_w.dumps(config))
 
 def edited(preset_id: str, overrides: dict) -> dict:
-    config = tomllib.loads(bridge["preset_toml"](preset_id))
+    config = tomllib.loads(base_text(preset_id))
     apply(config, overrides)
     return config
 

@@ -4,7 +4,8 @@
 
 import { useSyncExternalStore } from 'react'
 import { type QueryClient, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
-import { buildScenarioToml, type Overrides } from '@/state/scenario'
+import { importedText, isImportId } from '@/imports/store'
+import type { Overrides } from '@/state/scenario'
 import { engine, sizeEngine } from './client'
 import type { WorstCaseCircuit, ZkvmResult } from './protocol'
 
@@ -29,25 +30,37 @@ export function usePresets() {
 // below and by pages that load several at once with useQueries. The same
 // key means the same cache entry, wherever it's asked from.
 
+/**
+ * A base's TOML text: a preset's from the engine, an import's from this
+ * browser (src/imports/store.ts). `presetId` is either kind of id.
+ */
 export const presetTomlQuery = (presetId: string) =>
   queryOptions({
     queryKey: ['presetToml', presetId],
-    queryFn: () => engine.request({ type: 'presetToml', presetId }),
+    queryFn: () => (isImportId(presetId) ? importedText(presetId) : engine.request({ type: 'presetToml', presetId })),
   })
+
+/**
+ * The scenario's TOML, from a builder loaded on first use: the Overview
+ * (the first page) never builds one, so the TOML writer stays out of the
+ * first download.
+ */
+const scenarioToml = async (base: string, overrides: Overrides) =>
+  (await import('@/state/scenario')).buildScenarioToml(base, overrides)
 
 /** Needs the preset's TOML text; pass `enabled: false` until it's there. */
 export const zkvmQuery = (presetId: string, overrides: Overrides, presetToml: string | undefined) =>
   queryOptions({
     queryKey: ['zkvm', presetId, overrides],
-    queryFn: () => engine.request({ type: 'computeToml', toml: buildScenarioToml(presetToml!, overrides) }),
+    queryFn: async () => engine.request({ type: 'computeToml', toml: await scenarioToml(presetToml!, overrides) }),
     enabled: presetToml !== undefined,
   })
 
 export const worstCaseQuery = (presetId: string, overrides: Overrides, presetToml: string | undefined) =>
   queryOptions({
     queryKey: ['worstCase', presetId, overrides],
-    queryFn: ({ signal }) =>
-      sizeEngine.request({ type: 'worstCase', toml: buildScenarioToml(presetToml!, overrides) }, { signal }),
+    queryFn: async ({ signal }) =>
+      sizeEngine.request({ type: 'worstCase', toml: await scenarioToml(presetToml!, overrides) }, { signal }),
     enabled: presetToml !== undefined,
   })
 

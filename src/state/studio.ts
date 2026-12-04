@@ -10,6 +10,7 @@ export type CircuitListView = 'compact' | 'detailed'
 export type RoundTableView = 'numbers' | 'strip'
 
 type StudioState = {
+  /** The base: a preset's id ("zisk") or an imported file's ("import:3f9a…"). */
   presetId: string
   /** Edits on top of the preset: only the fields the user changed. */
   overrides: Overrides
@@ -45,6 +46,9 @@ type StudioState = {
   setRoundTableView: (view: RoundTableView) => void
 }
 
+/** The zkVM a first visit (or a deleted import) starts with. */
+export const DEFAULT_PRESET = 'zisk'
+
 /** localStorage key. Prefixed: every *.github.io site of this user shares the storage area. */
 export const AUTOSAVE_KEY = 'soundcalc-studio:workbench'
 
@@ -54,7 +58,7 @@ export const useStudio = create<StudioState>()(
   // the page loads, before the first render.
   persist(
     (set) => ({
-      presetId: 'zisk',
+      presetId: DEFAULT_PRESET,
       overrides: {},
       selectedCircuit: null,
       openScenarioId: null,

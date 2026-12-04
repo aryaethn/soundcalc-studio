@@ -12,7 +12,10 @@ import { Link2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { useEngineStatus } from '@/engine/queries'
+import { useQuery } from '@tanstack/react-query'
+import { importedText, isImportId } from '@/imports/store'
 import { useStudio } from '@/state/studio'
+import { compressText } from './compress'
 import { encodeShareFragment, shareUrl } from './link'
 import type { CopyState } from './SharePanel'
 
@@ -28,14 +31,31 @@ export function ShareButton() {
   const [link, setLink] = useState('')
   const [copy, setCopy] = useState<CopyState>('idle')
 
+  // An imported base travels in the link, compressed. Compressing is async,
+  // and a clipboard write must follow the click closely, so it's done
+  // ahead of time, once per file (the id names the content).
+  const presetId = useStudio((s) => s.presetId)
+  const compressed = useQuery({
+    queryKey: ['compressedToml', presetId],
+    queryFn: () => compressText(importedText(presetId)),
+    enabled: isImportId(presetId),
+  })
+
   async function onOpenChange(next: boolean) {
     setOpen(next)
     if (!next || status.stage !== 'ready') return
     // Read the store at click time (getState) rather than subscribing: the
     // button doesn't need to re-render on every edit, only to read once.
-    const { presetId, overrides, selectedCircuit } = useStudio.getState()
+    const { overrides, selectedCircuit } = useStudio.getState()
+    const compressedToml = isImportId(presetId) ? (compressed.data ?? (await compressed.refetch()).data) : undefined
     const url = shareUrl(
-      encodeShareFragment({ presetId, overrides, circuit: selectedCircuit, commit: status.source.commit }),
+      encodeShareFragment({
+        presetId,
+        compressedToml,
+        overrides,
+        circuit: selectedCircuit,
+        commit: status.source.commit,
+      }),
     )
     setLink(url)
     try {

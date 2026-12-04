@@ -5,6 +5,9 @@
 
 import type { TomlTable } from 'smol-toml'
 import { engine } from '@/engine/client'
+import { findImport, type ImportedToml, importIdOf, isImportId, normalizeToml, useImports } from '@/imports/store'
+import { validateToml } from '@/imports/validate'
+import { downloadFile } from '@/lib/download'
 import { coerceOverrides, formatParam, type Result } from '@/share/link'
 import { type Overrides, type ParamValue, parseToml } from '@/state/scenario'
 import { type CircuitListView, type RoundTableView, useStudio } from '@/state/studio'
@@ -16,11 +19,12 @@ const KIND = 'soundcalc-studio-backup'
  * Format history:
  *   v1  the working scenario and view settings
  *   v2  adds the saved scenarios, and which one the draft belongs to
+ *   v3  adds the imported TOML files scenarios can start from
  * Old versions stay readable: a file a user downloaded last month must
  * still restore. Missing parts simply come back empty.
  */
-const VERSION = 2
-const READABLE = [1, 2]
+const VERSION = 3
+const READABLE = [1, 2, 3]
 
 export type Backup = {
   kind: typeof KIND
@@ -31,11 +35,14 @@ export type Backup = {
   working: { presetId: string; overrides: Overrides; selectedCircuit: string | null; openScenarioId: string | null }
   settings: { circuitListView: CircuitListView; roundTableView: RoundTableView; theme: Theme }
   scenarios: SavedScenario[]
+  imports: ImportedToml[]
 }
 
 export type Restorable = Backup['working'] &
   Partial<Backup['settings']> & {
     scenarios: SavedScenario[]
+    /** Imported files the scenarios need: add them to the store before the rest. */
+    imports: ImportedToml[]
     /** Saved scenarios in the file that failed validation, and why. */
     skipped: string[]
   }
@@ -56,23 +63,17 @@ export function makeBackup(theme: Theme): Backup {
     },
     settings: { circuitListView: s.circuitListView, roundTableView: s.roundTableView, theme },
     scenarios: useScenarios.getState().scenarios,
+    imports: Object.values(useImports.getState().imports),
   }
 }
 
-/**
- * Save a backup as a file. There's no "save file" API for this: we put the
- * JSON in a Blob, give it a temporary object URL, and click an <a download>
- * link pointing at it, the standard way to hand the user a generated file.
- */
+/** Save a backup as a file. */
 export function downloadBackup(backup: Backup) {
-  const blob = new Blob([JSON.stringify(backup, null, 2) + '\n'], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `soundcalc-studio-backup-${backup.savedAt.slice(0, 10)}.json`
-  a.click()
-  // The object URL keeps the Blob in memory until revoked.
-  URL.revokeObjectURL(url)
+  downloadFile(
+    JSON.stringify(backup, null, 2) + '\n',
+    `soundcalc-studio-backup-${backup.savedAt.slice(0, 10)}.json`,
+    'application/json',
+  )
 }
 
 /**
@@ -91,6 +92,32 @@ export async function readBackup(file: File): Promise<Result<Restorable>> {
   if (!READABLE.includes(data.v as number))
     return { ok: false, error: `This backup uses format v${String(data.v)}, which this Studio doesn’t know.` }
 
+  // v3: imported files. Each is checked like a fresh import, and its id is
+  // recomputed from its text rather than trusted: an id always names its
+  // content. Scenarios pointing at a file that fails are skipped below.
+  const imports = new Map<string, ImportedToml>()
+  const skipped: string[] = []
+  for (const item of Array.isArray(data.imports) ? data.imports : []) {
+    if (!isObject(item) || typeof item.text !== 'string') continue
+    const text = normalizeToml(item.text)
+    const { problems, config } = validateToml(text)
+    if (!config || problems.some((p) => p.severity === 'error')) {
+      skipped.push(`imported file “${typeof item.source === 'string' ? item.source : 'unnamed'}”: not valid`)
+      continue
+    }
+    const zkevm = config.zkevm as TomlTable
+    const id = await importIdOf(text)
+    imports.set(id, {
+      id,
+      text,
+      name: String(zkevm.name),
+      version: typeof zkevm.version === 'string' ? zkevm.version : null,
+      source: typeof item.source === 'string' ? item.source.slice(0, 200) : 'backup',
+      importedAt: typeof item.importedAt === 'string' ? item.importedAt : new Date().toISOString(),
+    })
+  }
+  const checkScenario = (presetId: unknown, overrides: unknown) => checkAgainst(presetId, overrides, imports)
+
   const working = data.working
   if (!isObject(working)) return { ok: false, error: 'The backup’s working scenario is missing or damaged.' }
   const checked = await checkScenario(working.presetId, working.overrides)
@@ -106,7 +133,6 @@ export async function readBackup(file: File): Promise<Result<Restorable>> {
   // v2: saved scenarios. Each is checked on its own; a damaged one is
   // skipped (and reported) instead of failing the whole restore.
   const scenarios: SavedScenario[] = []
-  const skipped: string[] = []
   for (const item of Array.isArray(data.scenarios) ? data.scenarios : []) {
     const name = isObject(item) && typeof item.name === 'string' ? item.name : 'unnamed'
     if (
@@ -147,22 +173,45 @@ export async function readBackup(file: File): Promise<Result<Restorable>> {
       roundTableView: oneOf(settings.roundTableView, ['numbers', 'strip'] as const),
       theme: oneOf(settings.theme, ['dark', 'light'] as const),
       scenarios,
+      imports: [...imports.values()],
       skipped,
     },
   }
 }
 
-/** A zkVM id and its edits from a file: the zkVM must exist and load, and the edits must validate. */
-async function checkScenario(
+/**
+ * A zkVM id and its edits from a file: the zkVM (a preset, or an imported
+ * file in the backup or already in this browser) must exist and load, and
+ * the edits must validate.
+ */
+async function checkAgainst(
   presetId: unknown,
   rawOverrides: unknown,
+  imports: Map<string, ImportedToml>,
 ): Promise<Result<{ presetId: string; overrides: Overrides; config: TomlTable }>> {
   if (typeof presetId !== 'string' || !isObject(rawOverrides)) return { ok: false, error: 'the scenario is damaged' }
+  if (isImportId(presetId)) {
+    const text = imports.get(presetId)?.text ?? findImport(presetId)?.text
+    if (text === undefined) return { ok: false, error: 'the imported file it starts from isn’t in the backup' }
+    return withOverrides(presetId, parseToml(text), rawOverrides)
+  }
   const presets = await engine.request({ type: 'listPresets' })
   const preset = presets.find((p) => p.id === presetId)
   if (!preset) return { ok: false, error: `The backup is for a zkVM this Studio doesn’t have (“${presetId}”).` }
   if (preset.problem) return { ok: false, error: `soundcalc can’t load ${preset.name}: ${preset.problem}` }
 
+  return withOverrides(
+    preset.id,
+    parseToml(await engine.request({ type: 'presetToml', presetId: preset.id })),
+    rawOverrides,
+  )
+}
+
+async function withOverrides(
+  presetId: string,
+  config: TomlTable,
+  rawOverrides: Record<string, unknown>,
+): Promise<Result<{ presetId: string; overrides: Overrides; config: TomlTable }>> {
   // To text, then through the share-link validator: one gatekeeper for
   // everything that comes from outside the app.
   const raw: Record<string, Record<string, string>> = {}
@@ -170,10 +219,9 @@ async function checkScenario(
     if (!isObject(fields)) return { ok: false, error: `The edits for “${circuit}” are damaged.` }
     raw[circuit] = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, formatParam(v as ParamValue)]))
   }
-  const config = parseToml(await engine.request({ type: 'presetToml', presetId: preset.id }))
   const overrides = coerceOverrides(raw, config)
   if (!overrides.ok) return overrides
-  return { ok: true, value: { presetId: preset.id, overrides: overrides.value, config } }
+  return { ok: true, value: { presetId, overrides: overrides.value, config } }
 }
 
 /** Apply the restored view settings (the scenario itself goes through useReplaceWorking). */

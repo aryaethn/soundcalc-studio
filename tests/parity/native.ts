@@ -66,6 +66,13 @@ export const zipPath = path.join(root, 'public/engine/soundcalc.zip')
 export const bridgePath = path.join(root, 'src/engine/bridge.py')
 export const casesPath = path.join(import.meta.dirname, 'edit-cases.json')
 export const sweepsPath = path.join(import.meta.dirname, 'sweep-cases.json')
+/** Stand-ins for a team's own TOML files: bases named "file:<name>" in the cases. */
+export const importsDir = path.join(import.meta.dirname, 'import-cases')
+
+/** A test base's text: "file:<name>" from import-cases/, else a preset through `presetToml`. */
+export function baseText(id: string, presetToml: (id: string) => string): string {
+  return id.startsWith('file:') ? readFileSync(path.join(importsDir, `${id.slice(5)}.toml`), 'utf8') : presetToml(id)
+}
 
 export function readSweepCases(): SweepCases {
   return JSON.parse(readFileSync(sweepsPath, 'utf8'))
@@ -76,8 +83,8 @@ export function readEditCases(): EditCases {
 }
 
 /**
- * `cases` keys: "preset:<id>" for every preset, "edit:<name>" for every edit
- * case. `overview`: the summary rows the Overview's snapshot must equal.
+ * `cases` keys: "preset:<id>" for every preset, "file:<name>" for every
+ * file in import-cases/, "edit:<name>" for every edit case. `overview`: the summary rows the Overview's snapshot must equal.
  * Needs Python 3.11+ with tomli-w; PARITY_PYTHON picks the interpreter.
  */
 export function runNative(): NativeRun {
@@ -91,7 +98,7 @@ export function runNative(): NativeRun {
     const python = process.env.PARITY_PYTHON ?? 'python3'
     const output = execFileSync(
       python,
-      [path.join(import.meta.dirname, 'native.py'), extracted, bridgePath, casesPath, sweepsPath],
+      [path.join(import.meta.dirname, 'native.py'), extracted, bridgePath, casesPath, sweepsPath, importsDir],
       {
         encoding: 'utf8',
         maxBuffer: 64 * 1024 * 1024,

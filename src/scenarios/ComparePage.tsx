@@ -11,7 +11,8 @@ import { useNavigate, useSearch } from '@tanstack/react-router'
 import { X } from 'lucide-react'
 import type { TomlTable } from 'smol-toml'
 import { Button } from '@/components/ui/button'
-import { presetTomlQuery, usePresets, worstCaseQuery, zkvmQuery } from '@/engine/queries'
+import { presetTomlQuery, worstCaseQuery, zkvmQuery } from '@/engine/queries'
+import { baseName, useBases } from '@/imports/bases'
 import { editedParams, effectiveValue, type ParamRef } from '@/state/overrides'
 import { parseToml } from '@/state/scenario'
 import { useStudio } from '@/state/studio'
@@ -88,11 +89,15 @@ export function ComparePage() {
 /** Turns the URL's column list into zkVMs and edits, with names to show. */
 function useResolvedColumns(refs: ColumnRef[]): Column[] {
   const scenarios = useScenarios((s) => s.scenarios)
-  const presets = usePresets().data
+  const bases = useBases()
   const workingPresetId = useStudio((s) => s.presetId)
   const workingOverrides = useStudio((s) => s.overrides)
   const openScenarioId = useStudio((s) => s.openScenarioId)
-  const presetName = (id: string) => presets?.find((p) => p.id === id)?.name ?? id
+  const presetName = (id: string) =>
+    baseName(
+      bases?.find((b) => b.id === id),
+      id,
+    )
 
   return refs.map((ref): Column => {
     const key = columnKey(ref)
@@ -102,7 +107,7 @@ function useResolvedColumns(refs: ColumnRef[]): Column[] {
           key,
           ref,
           title: presetName(ref.presetId),
-          subtitle: 'unedited preset',
+          subtitle: ref.presetId.startsWith('import:') ? 'unedited import' : 'unedited preset',
           scenario: { presetId: ref.presetId, overrides: {} },
         }
       case 'working': {
@@ -165,7 +170,7 @@ function useColumnData(columns: Column[]): ColumnData[] {
 
 function AddColumn({ refs, onAdd }: { refs: ColumnRef[]; onAdd: (ref: ColumnRef) => void }) {
   const scenarios = useScenarios((s) => s.scenarios)
-  const presets = usePresets().data ?? []
+  const bases = useBases() ?? []
   const taken = new Set(refs.map(columnKey))
   const full = refs.length >= MAX_COLUMNS
 
@@ -199,14 +204,25 @@ function AddColumn({ refs, onAdd }: { refs: ColumnRef[]; onAdd: (ref: ColumnRef)
           </optgroup>
         )}
         <optgroup label="Unedited zkVMs">
-          {presets
-            .filter((p) => !p.problem && !taken.has(`p.${p.id}`))
-            .map((p) => (
-              <option key={p.id} value={`p.${p.id}`}>
-                {p.name}
+          {bases
+            .filter((b) => !b.problem && !b.imported && !taken.has(`p.${b.id}`))
+            .map((b) => (
+              <option key={b.id} value={`p.${b.id}`}>
+                {b.name}
               </option>
             ))}
         </optgroup>
+        {bases.some((b) => b.imported && !taken.has(`p.${b.id}`)) && (
+          <optgroup label="Unedited imports">
+            {bases
+              .filter((b) => b.imported && !taken.has(`p.${b.id}`))
+              .map((b) => (
+                <option key={b.id} value={`p.${b.id}`}>
+                  {b.name} · {b.source}
+                </option>
+              ))}
+          </optgroup>
+        )}
       </select>
     </label>
   )

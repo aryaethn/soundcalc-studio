@@ -133,7 +133,7 @@ test('another tab’s save shows up without reloading', async ({ page, context }
   await expect(libraryRow(page, 'From the other tab')).toBeVisible()
 })
 
-test('backup v2 carries saved scenarios; a v1 file still restores', async ({ page }, testInfo) => {
+test('backups carry saved scenarios; a v1 file still restores', async ({ page }, testInfo) => {
   await open(page)
   await editZiskMain(page, mainEdit)
   await saveAs(page, 'Backed up')
@@ -145,7 +145,7 @@ test('backup v2 carries saved scenarios; a v1 file still restores', async ({ pag
   const file = testInfo.outputPath('backup.json')
   await download.saveAs(file)
   const backup = JSON.parse(await readFile(file, 'utf8'))
-  expect(backup.v).toBe(2)
+  expect(backup.v).toBe(3)
   expect(backup.scenarios.map((s: { name: string }) => s.name)).toEqual(['Backed up'])
 
   // Lose everything, restore: the scenario comes back, linked to the draft.

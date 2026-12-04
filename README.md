@@ -2,7 +2,7 @@
 
 **Live:** https://aryaethn.github.io/soundcalc-studio/
 
-A browser workbench for the Ethereum Foundation's [soundcalc](https://github.com/ethereum/soundcalc): pick a zkVM, edit its proof-system parameters, and see its security and proof size update.
+A browser workbench for the Ethereum Foundation's [soundcalc](https://github.com/ethereum/soundcalc): pick a zkVM (or import your own soundcalc TOML), edit its proof-system parameters, and see its security and proof size update.
 
 It runs the real, unmodified soundcalc Python code in your browser through [Pyodide](https://pyodide.org), so every number is soundcalc's own. There is no server: the site is static files, and nothing you edit leaves your machine.
 
@@ -18,13 +18,14 @@ It runs the real, unmodified soundcalc Python code in your browser through [Pyod
 - **Compare** two to four scenarios side by side (saved ones, the workbench draft, or unedited zkVMs): security, sizes, changed parameters and per-circuit bits as deltas against a reference column, plus "what changed the result": each edit applied alone, so you can see which one moved the total.
 - **Sweeps**: vary one or two parameters of a circuit over a range and see security and proof size as lines or a heatmap with the target contour, with the Pareto frontier and the smallest proof that reaches 128 (or 100) bits. Any point can be sent back to the workbench. Only the swept circuit is recomputed at each point; soundcalc's own verdict code combines it with the others, and the parity test checks sweep points against full native runs.
 - **Parameter forms for every family**, built from what soundcalc's loader actually reads (a contract test parses soundcalc's source and fails if a key is added or dropped): per-round tables for STIR/WHIR (rounds added or removed as a whole), lookups, zkVM-wide settings such as the field and SWIRL's `[swirl]` table, inherited values, and the keys a file contains but soundcalc ignores, shown read-only.
-- **Parameter form**: edit any FRI-STARK parameter; results recompute through soundcalc's own TOML loader. Combinations soundcalc rejects show its error.
+- **TOML import**: paste, choose or drop your own soundcalc TOML file. It's checked before soundcalc sees it, and every problem is listed with its line: syntax, unknown protocol families, missing required keys, wrong types (`18.0` where soundcalc needs a whole number), plus keys soundcalc ignores. If soundcalc itself rejects the file, each circuit is tried alone to point at the one that fails. An imported file then works like a preset: edit it, save scenarios on it, compare, sweep, share (the link carries the file, compressed, after the `#`) and back it up. It stays in your browser.
+- **TOML export**: download or copy any scenario as soundcalc TOML. Only the edited values are rewritten, so comments, formatting and floats like `0.0` stay as they were, and the file is exactly the text soundcalc computed the numbers from.
 
 ## How the numbers stay correct
 
 - The build pins one soundcalc commit ([`soundcalc.pin.json`](soundcalc.pin.json)) and ships that code unchanged.
-- The app talks to soundcalc only through its TOML format and public loader; edits are applied to the preset's TOML. The verdict and the overview reuse soundcalc's own report code, so they match its reports.
-- CI compares every preset and a set of edits against native CPython soundcalc, round by round, plus the overview's build-time snapshot ([`tests/parity`](tests/parity)), and runs browser tests that check what the page displays against the same native results ([`tests/e2e`](tests/e2e)). The site deploys only when both pass, and the deployed files are the ones that were tested.
+- The app talks to soundcalc only through its TOML format and public loader; edits are written into the preset's (or imported file's) TOML text in place. The verdict and the overview reuse soundcalc's own report code, so they match its reports.
+- CI compares every preset, a team-style TOML file and a set of edits against native CPython soundcalc, round by round, plus the overview's build-time snapshot. It also checks that edits are written in place (comments kept) and that the import checks agree with soundcalc on which files load ([`tests/parity`](tests/parity)), and runs browser tests that check what the page displays against the same native results ([`tests/e2e`](tests/e2e)). The site deploys only when both pass, and the deployed files are the ones that were tested.
 
 ## Develop
 

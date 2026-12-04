@@ -4,7 +4,10 @@
 //
 //   v       format version. A future compressed format would be v=2; the
 //           decoder keeps reading v=1, so old links never break.
-//   preset  the preset id the scenario starts from
+//   preset  the preset id the scenario starts from, or instead:
+//   toml    an imported file's whole text, compressed (src/share/compress.ts),
+//           when the scenario starts from an import: the recipient doesn't
+//           have that file, so the link carries it
 //   sc      the soundcalc commit (first 12 characters) it was made with
 //   c       optional view hint: the circuit to open
 //   set.<circuit>.<parameter>=<value>   one per override; arrays as "32,16,8",
@@ -25,7 +28,8 @@ const COMMIT_CHARS = 12
 const SET_PREFIX = 'set.'
 
 export type SharedScenario = {
-  presetId: string
+  /** A preset id, or the compressed TOML of an imported base. */
+  base: { kind: 'preset'; presetId: string } | { kind: 'toml'; compressed: string }
   /** Commit prefix the link was made with. */
   commit: string
   circuit: string | null
@@ -37,13 +41,16 @@ export type Result<T> = { ok: true; value: T } | { ok: false; error: string }
 
 export function encodeShareFragment(scenario: {
   presetId: string
+  /** For an imported base: its text, compressed. */
+  compressedToml?: string
   commit: string
   circuit: string | null
   overrides: Overrides
 }): string {
   const params = new URLSearchParams()
   params.set('v', SHARE_VERSION)
-  params.set('preset', scenario.presetId)
+  if (scenario.compressedToml) params.set('toml', scenario.compressedToml)
+  else params.set('preset', scenario.presetId)
   params.set('sc', scenario.commit.slice(0, COMMIT_CHARS))
   if (scenario.circuit) params.set('c', scenario.circuit)
   for (const [circuit, fields] of Object.entries(scenario.overrides)) {
@@ -72,7 +79,11 @@ export function decodeShareFragment(fragment: string): Result<SharedScenario> {
     }
   }
   const presetId = params.get('preset')
-  if (!presetId) return { ok: false, error: 'This link doesn’t say which zkVM it is for.' }
+  const toml = params.get('toml')
+  if (!presetId && !toml) return { ok: false, error: 'This link doesn’t say which zkVM it is for.' }
+  const base: SharedScenario['base'] = toml
+    ? { kind: 'toml', compressed: toml }
+    : { kind: 'preset', presetId: presetId! }
 
   const rawOverrides: SharedScenario['rawOverrides'] = {}
   for (const [name, value] of params) {
@@ -86,7 +97,7 @@ export function decodeShareFragment(fragment: string): Result<SharedScenario> {
   }
   return {
     ok: true,
-    value: { presetId, commit: params.get('sc') ?? '', circuit: params.get('c'), rawOverrides },
+    value: { base, commit: params.get('sc') ?? '', circuit: params.get('c'), rawOverrides },
   }
 }
 

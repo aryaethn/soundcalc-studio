@@ -9,7 +9,8 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import type { TomlTable } from 'smol-toml'
 import { SegmentedSwitch } from '@/components/SegmentedSwitch'
 import { Button } from '@/components/ui/button'
-import { useEngineStatus, usePresets, usePresetToml, useSizeEngineStatus } from '@/engine/queries'
+import { useEngineStatus, usePresetToml, useSizeEngineStatus } from '@/engine/queries'
+import { baseName, useBase } from '@/imports/bases'
 import { useOpenScenario } from '@/scenarios/open'
 import { countEdits, presetValue } from '@/state/overrides'
 import { parseToml } from '@/state/scenario'
@@ -49,7 +50,7 @@ export function SweepPage() {
   const presetId = useStudio((s) => s.presetId)
   const overrides = useStudio((s) => s.overrides)
   const { scenario } = useOpenScenario()
-  const presetName = usePresets().data?.find((p) => p.id === presetId)?.name ?? presetId
+  const presetName = baseName(useBase(presetId), presetId)
   const toml = usePresetToml(presetId)
   const status = useEngineStatus()
 

@@ -1,0 +1,59 @@
+# TeamVM: a made-up zkVM for the Studio's import tests, standing in for a
+# team's own soundcalc file. Two STIR circuits; the first has a lookup.
+#
+# Kept deliberately: comments (inline and on their own lines) and a float
+# written as a whole number (reduction_error = 0.0), which an export must
+# not turn into an integer.
+
+[zkevm]
+name = "TeamVM"
+version = "0.1"
+field = "Goldilocks^3"
+hash_size_bits = 256
+
+[[circuits]]
+protocol_family = "STIR"
+name = "recursion"
+log_inv_rate = 4  # rate 1/16
+num_iterations = 4
+folding_factors = [4, 4, 4, 4]
+log_degree = 18
+batch_size = 120
+power_batching = true
+num_constraints = 300
+air_max_degree = 3
+opening_points = 2
+num_queries = [55, 31, 22, 17]
+num_ood_samples = [1, 1, 1]
+
+# grinding bits
+grinding_batching_phase = 21
+grinding_bits_folding = 16
+grinding_bits_queries = [22, 22, 20, 19]
+grinding_bits_ood = [0, 0, 0]
+
+[[circuits.lookups]]
+name = "range"
+rows_L = 262144
+rows_T = 65536
+reduction_error = 0.0
+grinding_bits_lookup = 4
+
+[[circuits]]
+protocol_family = "STIR"
+name = "final"
+log_inv_rate = 4  # rate 1/16
+num_iterations = 4
+folding_factors = [4, 4, 4, 4]
+log_degree = 20
+batch_size = 200
+power_batching = true
+num_constraints = 500
+air_max_degree = 3
+opening_points = 2
+num_queries = [55, 31, 22, 17]
+num_ood_samples = [1, 1, 1]
+grinding_batching_phase = 21
+grinding_bits_folding = 16
+grinding_bits_queries = [22, 22, 20, 19]
+grinding_bits_ood = [0, 0, 0]
