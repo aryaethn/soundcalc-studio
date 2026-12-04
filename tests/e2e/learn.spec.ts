@@ -18,7 +18,7 @@ const TITLES = [
   'Circuits',
   'Round by round',
   'Why this number',
-  'Try it',
+  'Your turn, after the tour',
   'Keep and share',
   'Learn more',
 ]
@@ -33,17 +33,36 @@ firstVisit('a first visit starts the tour; Next walks it, Finish ends it for goo
     await expect(tour(page)).toContainText(`${i + 1} of ${TITLES.length}`)
     if (title === 'Pick a zkVM') await expect(picker(page)).toHaveValue('dummy_whir')
     if (title === 'Why this number') await expect(page.getByRole('region', { name: /^Why this number/ })).toBeVisible()
-    if (title === 'Try it') {
-      // The spotlit form works through the curtain's hole…
+    if (title === 'Your turn, after the tour') {
+      // Once the hole has settled over the form (its glide is over)…
+      await expect
+        .poll(() =>
+          page
+            .getByTestId('tour-curtain')
+            .evaluate((e) => (e as unknown as { style: { transition: string } }).style.transition),
+        )
+        .toBe('')
+      // …a real click on it still does nothing: the page is paused…
       const constraints = parameters(page).getByRole('textbox', { name: 'Constraints', exact: true })
-      await constraints.fill('600')
-      await constraints.press('Enter')
-      // (Once edited, the field's name says so: "Constraints (edited)".)
-      await expect(parameters(page).getByRole('textbox', { name: /^Constraints/ })).toHaveValue('600')
-      // …while a real click on the dimmed page lands on the curtain.
-      const box = (await page.getByRole('link', { name: 'Overview' }).boundingBox())!
+      const box = (await constraints.boundingBox())!
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+      await page.keyboard.type('9')
+      await expect(constraints).toHaveValue('500')
+      await expect(constraints).not.toBeFocused()
+      // …nor on the dimmed page…
+      const link = (await page.getByRole('link', { name: 'Overview' }).boundingBox())!
+      await page.mouse.click(link.x + link.width / 2, link.y + link.height / 2)
       await expect(page).toHaveURL(/\/workbench$/)
+      // …and Tab can't leave the tour for the page.
+      await page.getByRole('button', { name: 'Next' }).focus()
+      for (let i = 0; i < 6; i++) await page.keyboard.press('Tab')
+      expect(
+        await page.evaluate(() =>
+          (
+            globalThis as unknown as { document: { activeElement: { closest(s: string): unknown } } }
+          ).document.activeElement.closest('#root'),
+        ),
+      ).toBeNull()
       await page.getByRole('button', { name: 'Next' }).focus()
     }
     // The keyboard follows: focus is on Next (Finish at the end).

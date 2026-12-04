@@ -5,6 +5,7 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { RouterProvider } from '@tanstack/react-router'
 import { queryClient } from '@/app/query-client'
 import { router } from '@/app/router'
+import { registerServiceWorker } from '@/offline/offline'
 import './index.css'
 
 createRoot(document.getElementById('root')!).render(
@@ -16,3 +17,6 @@ createRoot(document.getElementById('root')!).render(
     </QueryClientProvider>
   </StrictMode>,
 )
+
+// Offline use (production only): saves the site in the browser after this visit.
+registerServiceWorker()

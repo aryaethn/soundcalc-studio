@@ -69,8 +69,8 @@ export const STEPS: TourStep[] = [
   {
     route: '/workbench',
     anchor: 'parameters',
-    title: 'Try it',
-    body: 'Change a value here and press Enter: every number updates. The real soundcalc runs in your browser; nothing is sent to a server.',
+    title: 'Your turn, after the tour',
+    body: 'Change any value here and press Enter: every number updates. The real soundcalc runs in your browser; nothing is sent to a server. (During the tour the page is paused, so nothing can be changed by accident.)',
   },
   {
     route: '/workbench',

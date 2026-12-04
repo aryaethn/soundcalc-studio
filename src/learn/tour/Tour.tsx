@@ -7,6 +7,11 @@
 // moves to the Next button at each step, so the keyboard can follow. The
 // popover is a dialog named by its title, so a screen reader announces each
 // step's title as focus moves into it.
+//
+// While the tour runs, the whole app is `inert`: nothing in it can be
+// clicked, focused or reached with Tab, not even the element a step points
+// at (a click there could change what the next steps point at). The popup
+// is rendered at the end of <body>, outside the app, so it stays usable.
 
 import { useEffect, useRef, useState } from 'react'
 import { Popover } from '@base-ui/react/popover'
@@ -45,6 +50,13 @@ export function Tour() {
       cancelled = true
     }
   }, [current, step, navigate])
+
+  // Freeze the app for the length of the tour.
+  useEffect(() => {
+    const app = document.getElementById('root')
+    app?.setAttribute('inert', '')
+    return () => app?.removeAttribute('inert')
+  }, [])
 
   // Outline the element the step is about.
   useEffect(() => {

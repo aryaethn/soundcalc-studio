@@ -64,7 +64,12 @@ export const parameters = (page: Page) => page.getByRole('region', { name: 'Para
 /** Opens a page (the workbench by default) and waits for the engine. */
 export async function open(page: Page, path = './workbench') {
   await page.goto(path)
-  await expect(page.locator('footer').getByRole('status')).toContainText('Engine: ready', { timeout: 60_000 })
+  await expect(page.locator('footer').getByRole('status').filter({ hasText: 'Engine:' })).toContainText(
+    'Engine: ready',
+    {
+      timeout: 60_000,
+    },
+  )
 }
 
 export async function expectVerdict(card: Locator, result: NativeResult, worst: NativeWorstCase[]) {

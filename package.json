@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "pnpm prepare-engine && vite",
-    "build": "pnpm prepare-engine && tsc -b && vite build",
+    "build": "pnpm prepare-engine && tsc -b && vite build && node scripts/build-sw.ts",
     "prepare-engine": "node scripts/prepare-engine.ts",
     "lint": "oxlint",
     "preview": "vite preview",

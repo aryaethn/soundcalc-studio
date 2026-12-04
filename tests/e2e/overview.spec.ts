@@ -86,7 +86,10 @@ test('a zkVM opens in the workbench, asking first if that would discard edits', 
   await page.getByRole('button', { name: 'Open ZisK in the workbench' }).click()
   await expect(page).toHaveURL(/\/workbench$/)
   await expect(picker(page)).toHaveValue('zisk')
-  await expect(page.locator('footer').getByRole('status')).toContainText('Engine: ready', { timeout: 60_000 })
+  await expect(page.locator('footer').getByRole('status').filter({ hasText: 'Engine:' })).toContainText(
+    'Engine: ready',
+    { timeout: 60_000 },
+  )
   await editZiskMain(page, { num_queries: 180, grinding_query_phase: 20 })
 
   await page.getByRole('link', { name: 'Overview' }).click()

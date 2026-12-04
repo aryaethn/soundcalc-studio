@@ -4,6 +4,7 @@
 
 import { Link, Outlet } from '@tanstack/react-router'
 import { TourHost } from '@/learn/tour/TourHost'
+import { applyUpdate, useOffline } from '@/offline/offline'
 import type { EngineStatus } from '@/engine/protocol'
 import { useEngineStatus, useSizeEngineStatus } from '@/engine/queries'
 import { ThemeSwitch } from './ThemeSwitch'
@@ -84,6 +85,7 @@ function EngineFooter() {
         Engine: {statusLabel(status)}
         {sizeStatus.stage !== 'idle' && ` · worst-case sizes: ${statusLabel(sizeStatus)}`}
       </span>
+      <OfflineStatus />
       {status.stage === 'ready' && (
         <a
           className="font-mono hover:text-foreground"
@@ -95,6 +97,44 @@ function EngineFooter() {
         </a>
       )}
     </footer>
+  )
+}
+
+/**
+ * Whether the site works offline (decision 32e), and the notice when a new
+ * version is ready (32c). Nothing in development, where there's no service
+ * worker.
+ */
+function OfflineStatus() {
+  const { supported, ready, saving, online, update } = useOffline()
+  if (!supported) return null
+  if (update)
+    return (
+      <span role="status" className="ml-auto flex items-center gap-2 text-foreground">
+        {update.kind === 'waiting' ? 'A new version of the Studio is ready.' : 'The Studio was updated in another tab.'}
+        {/* A plain button: the shared Button component (and its styling
+            library) would add to the first download of every page. */}
+        <button
+          type="button"
+          onClick={applyUpdate}
+          className="rounded-md bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          Reload
+        </button>
+      </span>
+    )
+  return (
+    <span role="status" className="ml-auto">
+      {!online
+        ? ready
+          ? 'Offline: using the saved copy'
+          : 'Offline'
+        : ready
+          ? 'Works offline'
+          : saving
+            ? 'Saving for offline use…'
+            : ''}
+    </span>
   )
 }
 

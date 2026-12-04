@@ -1,0 +1,18 @@
+{
+  // The service worker (src/offline/service-worker.ts) runs in a
+  // ServiceWorkerGlobalScope, not a page: WebWorker types instead of DOM.
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.sw.tsbuildinfo",
+    "target": "es2023",
+    "lib": ["ES2023", "WebWorker"],
+    "types": [],
+    "module": "esnext",
+    "moduleDetection": "force",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "erasableSyntaxOnly": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  },
+  "include": ["src/offline/service-worker.ts"]
+}

@@ -4,9 +4,8 @@
 // The hole is cut with clip-path, using an "even-odd" path: the whole
 // screen, then a rounded rectangle inside it. With even-odd filling, a
 // region inside two shapes counts as outside, so the rectangle becomes a
-// hole. clip-path (unlike mask) also cuts where the layer catches clicks:
-// clicks on the dimmed part land on the curtain and do nothing, clicks in
-// the hole reach the element (the "Try it" step needs that, 31c).
+// hole. Nothing can be clicked, in the hole or around it: the tour makes the
+// whole app inert (see Tour.tsx).
 //
 // The element can move: the workbench panes scroll on their own, results
 // arrive and change the layout. So the hole follows it every animation
