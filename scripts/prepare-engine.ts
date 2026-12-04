@@ -27,6 +27,15 @@ type Pin = { repo: string; commit: string; date: string }
 const root = path.resolve(import.meta.dirname, '..')
 const pin: Pin = JSON.parse(await readFile(path.join(root, 'soundcalc.pin.json'), 'utf8'))
 
+/**
+ * The timestamp written into the zips, so the same commit gives the same
+ * bytes. Zip files store local time; built from local parts, this is
+ * 2000-01-01 00:00 in every time zone (a UTC instant would be 02:00 on a
+ * machine at UTC+2, and the bytes would differ from CI's).
+ * (Defined before the code below runs: a const can't be used before its line.)
+ */
+const FIXED_TIME = new Date(2000, 0, 1)
+
 await copyPyodide()
 const soundcalcZip = await fetchSoundcalc()
 await buildOverviewSnapshot(soundcalcZip)
@@ -74,11 +83,11 @@ async function fetchSoundcalc(): Promise<string> {
     if (relative === 'README.md' || /^math_companion\/[^/]+\.tex$/.test(relative)) docs[relative] = data
   }
   await mkdir(path.dirname(docsPath()), { recursive: true })
-  await writeFile(docsPath(), zipSync(docs, { level: 9, mtime: new Date('2000-01-01T00:00:00Z') }))
+  await writeFile(docsPath(), zipSync(docs, { level: 9, mtime: FIXED_TIME }))
   if (!files['soundcalc/__init__.py']) throw new Error('engine: soundcalc/__init__.py missing from download')
 
   // A fixed timestamp makes the zip byte-identical for the same commit.
-  const zip = zipSync(files, { level: 9, mtime: new Date('2000-01-01T00:00:00Z') })
+  const zip = zipSync(files, { level: 9, mtime: FIXED_TIME })
 
   await mkdir(outDir, { recursive: true })
   await writeFile(zipPath, zip)
